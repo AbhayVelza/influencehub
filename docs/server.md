@@ -238,6 +238,11 @@ PostgreSQL 17 client tools (`pg_dump`, `pg_restore`, `psql`; on Windows it finds
   suspend the service), back up the target, then `npm run db:backup -- restore --env SUPABASE_DATABASE_URL --file
   x.dump --replace-data`, and start the server again. The `public` and `legacy` schemas are dropped and recreated
   from the dump, in one transaction.
+- **Changing data directly in PostgreSQL** (a one-off fix outside the app): the server keeps every record in memory,
+  so it doesn't see the change and could later write its old copy back. Back up first, make the change, then restart
+  the server at once (Render: Restart, or any deploy). On 30/11/2026, before go-live, the live data was reset this way:
+  CSV duplicates removed, every creator back to Data gathered and the Unassigned Pool, and calls, Welcome Kits,
+  documents and their history cleared (backups in the office PC's `influencehub-backups` folder).
 
 ## Limits to know
 
