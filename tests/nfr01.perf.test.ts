@@ -93,4 +93,8 @@ describe(`NFR-01 at ${N.toLocaleString()} influencers`, () => {
     // Executives have no pool (403).
     if (!path.startsWith('/pool')) it(`${path} (executive)`, async () => expect(await timed(path, exec)).toBeLessThan(limitFor(path)))
   }
+  // Managers and admins only. It used to compare every creator with every other (~2.9 s at 884 on production).
+  it('/duplicates?page=1&page_size=25 (admin)', async () => {
+    expect(await timed('/duplicates?page=1&page_size=25')).toBeLessThan(limitFor('/duplicates'))
+  })
 })
