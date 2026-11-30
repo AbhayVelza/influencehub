@@ -129,6 +129,11 @@ Server environment: `DATABASE_URL` (required), `PORT` (default 3001), `STATIC_DI
 (comma-separated origins; only when the app is served from elsewhere, together with `VITE_API_URL` in the app's
 build). `GET /health` answers 200 when PostgreSQL is reachable.
 
+**Smoke test after a deploy:** `npm run smoke` (`scripts/smoke-test.mjs`, read-only) checks `/health`, the app page,
+the `/api` proxy refusing signed-out requests, then signs in, reads every main screen's endpoint and signs out. It asks
+for an admin email and password in the terminal (or `SMOKE_EMAIL` / `SMOKE_PASSWORD`) and never prints them;
+`--app` / `--api` point it at another deployment.
+
 **Security:** put the server behind HTTPS (e.g. Caddy) before anyone outside your machine uses it: passwords and the
 session cookie travel over the network.
 
