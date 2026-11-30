@@ -232,7 +232,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col" onClick={closeOnLink}>
-        <div className="flex-1 space-y-0.5 overflow-y-auto px-space-sm py-space-xs">
+        <div className="flex-1 space-y-0.5 overflow-y-auto px-space-sm py-space-xs [scrollbar-width:none]">
           {items.map((item) => (
             <SidebarLink key={item.to} item={item} />
           ))}

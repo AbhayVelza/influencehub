@@ -41,7 +41,7 @@ export default function RejectedPage() {
 
   const total = query.data?.total ?? 0
   return (
-    <div className="space-y-4">
+    <div className="space-y-space-lg px-4 py-6 sm:px-6 lg:px-space-xl lg:py-space-lg">
       <PageHeader
         title="Rejected"
         description={query.isSuccess ? `${formatNumber(total)} rejected influencers` : 'Rejected influencers'}
