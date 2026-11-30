@@ -60,20 +60,32 @@ export function checkDuplicates(body: Candidate, user: User = currentUser()): Du
 
 export const pairId = (a: string, b: string) => `dup_${[a, b].sort().join('_')}`
 
-/** Open pairs across the whole CRM (GET /duplicates), strongest first, minus dismissed ones. */
+/**
+ * Open pairs across the whole CRM (GET /duplicates), strongest first, minus dismissed ones. Creators are grouped by
+ * Instagram handle first, so only creators that share one are compared (not every creator with every other).
+ */
 export function duplicatePairs(): DuplicatePair[] {
-  const pairs: DuplicatePair[] = []
-  const list = db.influencers
-  for (let i = 0; i < list.length; i++) {
-    for (let j = i + 1; j < list.length; j++) {
-      const [a, b] = [list[i]!, list[j]!].sort((x, y) => x.created_at.localeCompare(y.created_at))
-      const id = pairId(a.id, b.id)
-      if (db.dismissedDuplicates.has(id)) continue
-      const hit = compare(fromInfluencer(b), a)
-      if (hit) pairs.push({ id, ...hit, influencers: [a, b] })
+  const byHandle = new Map<string, Influencer[]>()
+  for (const inf of db.influencers) {
+    for (const handle of new Set(inf.accounts.filter((a) => a.platform === 'instagram').map((a) => a.handle))) {
+      const group = byHandle.get(handle)
+      if (group) group.push(inf)
+      else byHandle.set(handle, [inf])
     }
   }
-  return pairs.sort((x, y) => RANK[y.confidence] - RANK[x.confidence] || x.id.localeCompare(y.id))
+  const pairs = new Map<string, DuplicatePair>()
+  for (const group of byHandle.values()) {
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const [a, b] = [group[i]!, group[j]!].sort((x, y) => x.created_at.localeCompare(y.created_at))
+        const id = pairId(a.id, b.id)
+        if (pairs.has(id) || db.dismissedDuplicates.has(id)) continue
+        const hit = compare(fromInfluencer(b), a)
+        if (hit) pairs.set(id, { id, ...hit, influencers: [a, b] })
+      }
+    }
+  }
+  return [...pairs.values()].sort((x, y) => RANK[y.confidence] - RANK[x.confidence] || x.id.localeCompare(y.id))
 }
 
 const stageRank = (stage: Influencer['stage']) => PIPELINE_STAGES.indexOf(stage) // side stages rank -1
