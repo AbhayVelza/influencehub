@@ -139,7 +139,9 @@ Record any new API decision here. Dates and documents: `dates-and-documents.md`.
   validated with the same rules as the forms (`src/lib/csv-import.ts`). No restrictions (decided 26/11/2026, replacing
   "no fallback category"): the only failed row is one with no handle at all. A new category name is added as a
   category; no category → "Uncategorized" (added when missing); no name → the first handle; a date or follower count
-  that can't be read is ignored; each such row is imported and listed in `warnings`.
+  that can't be read is ignored; each such row is imported and listed in `warnings`. One more failed row (30/11/2026):
+  a follower count (e.g. "88.4K") in City, State or Country means a cell is missing earlier in the row and every later
+  value moved one column left, so the row is refused ("columns are shifted") instead of saved into the wrong fields.
   Placeholder cells (`-`, `—`, `N/A`, `none`, `nil`, `null`) count as empty; rows with no name and no handle (blank or
   section-heading rows) are skipped and left out of `total_rows`; tags split on `;`, `|` or `,`. Influencer text
   fields (name, city, state, country, email, notes, tags) have no length limit; a phone that isn't a number is kept as
