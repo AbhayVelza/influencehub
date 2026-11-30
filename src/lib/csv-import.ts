@@ -124,6 +124,14 @@ export function validateImportRow(raw: RawImportRow, categoryNames: string[]): V
   text('state')
   text('country')
   text('notes')
+  // A follower count in City / State / Country means a cell is missing earlier in the row: every value after it
+  // moved one column left (e.g. phone → city's column). Refuse the row rather than save it in the wrong fields.
+  for (const key of ['city', 'state', 'country'] as const) {
+    const cell = raw[key]?.trim()
+    if (cell && /\d/.test(cell) && parseCompactNumber(cell) !== undefined) {
+      errors[key] = `“${cell}” is a number: a cell is missing earlier in this row, so its columns are shifted`
+    }
+  }
 
   if (raw.created_at) {
     const created = parseImportDate(raw.created_at)
