@@ -511,3 +511,6 @@ Rules the forms already applied are now also checked by the handlers, so every c
   `PATCH /saved-views/{id}` {filters} replaces the view's filters; the name and sort stay (no filters → 422; other keys
   ignored). Executives edit and delete only their own views (403); managers and admins any. The Edit button (pencil per
   view in the Saved views menu) saves the filters on the list now into the view (disabled with no filters on screen).
+
+## Email domain allowlist (server mode)
+Sign-in, new members and existing sessions are limited to `ALLOWED_EMAIL_DOMAINS` (comma-separated; default `velzaglobal.com,velzaglobal.in,velzaglobal.ph`; set it empty to turn off). Checked in `POST /team` (422), `POST /auth/sign-in` (403 `email_domain_not_allowed`) and on every request via the session, so a non-company member is signed out. `ADMIN_EMAIL` must be on an allowed domain. Prototype mode: off. Existing brute-force lockout, per-address rate limit and ORIGIN_SECRET are unchanged.

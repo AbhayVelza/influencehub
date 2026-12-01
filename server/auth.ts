@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { db, nextId, nowIso } from '@/backend/db'
 import { apiError } from '@/backend/utils'
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/lib/constants'
+import { allowedEmailDomainsText, emailDomainAllowed } from '@/lib/email-policy'
 import { OWNER_ID } from '@/lib/mode'
 import type { User } from '@/types'
 import * as pgStore from './pg-store'
@@ -45,7 +46,8 @@ export async function sessionUid(c: Context): Promise<string | undefined> {
 const weak = (password: unknown) =>
   typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH
 const weakPassword = () => apiError(422, 'weak_password', `Use ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters`)
-const activeMember = (id: string | undefined) => db.team.find((u) => u.id === id && u.is_active)
+// Also re-checks the domain, so an existing session of a non-company email stops working.
+const activeMember = (id: string | undefined) => db.team.find((u) => u.id === id && u.is_active && emailDomainAllowed(u.email))
 
 /**
  * Five wrong passwords for an email lock it for 15 minutes; 20 wrong passwords from one address (any emails) lock that
@@ -97,6 +99,7 @@ export function authRoutes(inTurn: InTurn, handleApi: HandleApi) {
       return apiError(429, 'too_many_requests', 'Too many wrong passwords. Try again in 15 minutes.')
     }
     if (password.length > MAX_PASSWORD_LENGTH) return apiError(401, 'invalid_credentials', 'Wrong email or password.')
+    if (!emailDomainAllowed(email)) return apiError(403, 'email_domain_not_allowed', `Sign-in is limited to company emails (${allowedEmailDomainsText()}).`)
     const member = await inTurn(async () => db.team.find((u) => u.email.toLowerCase() === email))
     const stored = member && (await pgStore.passwordHash(member.id))
     if (!(await verifyPassword(password, stored ?? DUMMY_HASH)) || !stored || !member) {

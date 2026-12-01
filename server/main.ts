@@ -15,6 +15,7 @@ import { setPlatformData } from '@/backend/platform-data'
 import { apiError } from '@/backend/utils'
 import { MAX_DOCUMENT_BYTES, matchesContentType } from '@/lib/documents'
 import { API_BASE } from '@/lib/env'
+import { DEFAULT_ALLOWED_EMAIL_DOMAINS, setAllowedEmailDomains } from '@/lib/email-policy'
 import { authRoutes, clientAddress, ensureFirstAdmin, sessionUid } from './auth'
 import { backgroundDataChanged, closeLiveStreams, dataChanged, liveStream } from './live'
 import { facebookSource } from './facebook'
@@ -299,6 +300,7 @@ try {
         backgroundTurn = false
       }
     })
+  setAllowedEmailDomains(process.env.ALLOWED_EMAIL_DOMAINS ?? DEFAULT_ALLOWED_EMAIL_DOMAINS)
   await ensureFirstAdmin()
   // Lookup and the background sync per platform: Instagram when META_ACCESS_TOKEN / META_IG_USER_ID are set
   // (server/meta.ts), Facebook Pages when FACEBOOK_API_KEY is (server/facebook.ts), YouTube when YOUTUBE_API_KEY is
