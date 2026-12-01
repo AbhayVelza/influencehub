@@ -225,6 +225,8 @@ member picked in "Acting as" (`resolveActingUid`, `src/backend/db.ts`, falls bac
 - `POST /auth/sign-in {email, password}` → 200 `User` + cookie · 401 `invalid_credentials` "Wrong email or password."
   (same reply for an unknown email) · 403 `inactive` · 429 `too_many_requests` after 5 wrong passwords for an email
   (15 minutes, in memory).
+- Every API request (server mode) needs the `x-origin-secret` header Vercel adds when Render's `ORIGIN_SECRET` is set,
+  else 403 `forbidden_origin` "Use InfluenceHub through its web address." (`server/origin-guard.ts`).
 - Every API request (server mode): at most `API_RATE_LIMIT` (default 600) a minute per caller address (first
   X-Forwarded-For entry), else 429 `rate_limited` "Too many requests. Wait a minute and try again." with
   `Retry-After` in seconds (`server/rate-limit.ts`, in memory). Set high because the office shares one address.

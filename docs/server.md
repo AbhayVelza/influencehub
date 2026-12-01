@@ -258,6 +258,10 @@ PostgreSQL 17 client tools (`pg_dump`, `pg_restore`, `psql`; on Windows it finds
 - Other people's changes appear within about a second while the live-updates stream is open (Live updates below),
   otherwise when the app next refetches (30 s stale time, 60 s polling on some screens).
 - Auto-release of stale claims and connect-link expiry run at the start of every request (no scheduler).
+- Only Vercel may call the API: `vercel.json` forwards `/api` with an `x-origin-secret` header taken from Vercel's
+  `ORIGIN_SECRET`, and the server refuses API requests without the same value (403 `forbidden_origin`,
+  `server/origin-guard.ts`). Set the same `ORIGIN_SECRET` in Vercel (Production and Preview) and Render; with none on
+  Render every request is allowed. `/health` stays open. Rotating it: set the new value in Vercel, redeploy, then Render.
 - API requests are limited to `API_RATE_LIMIT` a minute per address (default 600; the office shares one address);
   beyond it the server answers 429 `rate_limited` with `Retry-After`. Raise it in Render's environment if the team
   ever hits it.

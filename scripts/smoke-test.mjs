@@ -55,6 +55,11 @@ await check('App page loads', async () => {
   if (!(await res.text()).includes('<div id="root">')) throw new Error('no app shell in the page')
 })
 await check('Signed out: /me refused through the proxy', async () => expectStatus(await get('/me'), 401))
+await check('Direct API calls refused (only Vercel may call it)', async () => {
+  const res = await fetch(`${API}/api/v1/me`)
+  expectStatus(res, 401, 403)
+  return res.status === 403 ? 'ORIGIN_SECRET on' : 'ORIGIN_SECRET not set on Render yet'
+})
 await check('Unknown file refused', async () => {
   const res = await fetch(`${V1}/files/smoke-test-missing`)
   expectStatus(res, 401, 404)
