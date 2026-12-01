@@ -20,6 +20,7 @@ import { backgroundDataChanged, closeLiveStreams, dataChanged, liveStream } from
 import { facebookSource } from './facebook'
 import { instagramSource } from './meta'
 import * as pgStore from './pg-store'
+import { ORIGIN_HEADER, originAllowed } from './origin-guard'
 import { createRateLimiter } from './rate-limit'
 import { startScheduler, stopScheduler } from './scheduler'
 import { startFacebookSync, startInstagramSync, startYouTubeSync, stopSync } from './sync-worker'
@@ -121,6 +122,14 @@ const origins = (process.env.CORS_ORIGIN ?? '').split(',').map((o) => o.trim()).
 if (origins.length) {
   app.use(`${API_BASE}/*`, cors({ origin: origins, allowHeaders: ['Content-Type'], allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], credentials: true }))
 }
+
+// Only requests forwarded by Vercel reach the API once ORIGIN_SECRET is set (server/origin-guard.ts).
+app.use(`${API_BASE}/*`, async (c, next) => {
+  if (!originAllowed(process.env.ORIGIN_SECRET, c.req.header(ORIGIN_HEADER))) {
+    return c.json({ error: { code: 'forbidden_origin', message: 'Use InfluenceHub through its web address.' } }, 403)
+  }
+  await next()
+})
 
 // Per-address request limit for the API (API_RATE_LIMIT a minute, default 600); sign-in has its own lockout (auth.ts).
 const rateLimit = createRateLimiter(Number(process.env.API_RATE_LIMIT) || 600)
