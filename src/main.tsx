@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Analytics } from '@vercel/analytics/react'
 import { App } from '@/App'
 import { initAuth } from '@/lib/auth'
 import { API_BASE } from '@/lib/env'
@@ -27,6 +28,8 @@ void initAuth().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
+      {/* Vercel Web Analytics: cookieless page views, served from this site's own /_vercel/insights path. */}
+      <Analytics />
     </StrictMode>,
   )
 })
