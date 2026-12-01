@@ -73,7 +73,7 @@ function recordFailure(map: typeof failures, key: string) {
 }
 
 /** The caller's address: the first X-Forwarded-For entry (Vercel / Render put the client there), else "direct". */
-const clientAddress = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'direct'
+export const clientAddress = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'direct'
 
 type InTurn = <T>(task: () => Promise<T>) => Promise<T>
 type HandleApi = (request: Request, uid: string | undefined) => Promise<Response>

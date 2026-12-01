@@ -15,11 +15,12 @@ import { setPlatformData } from '@/backend/platform-data'
 import { apiError } from '@/backend/utils'
 import { MAX_DOCUMENT_BYTES, matchesContentType } from '@/lib/documents'
 import { API_BASE } from '@/lib/env'
-import { authRoutes, ensureFirstAdmin, sessionUid } from './auth'
+import { authRoutes, clientAddress, ensureFirstAdmin, sessionUid } from './auth'
 import { backgroundDataChanged, closeLiveStreams, dataChanged, liveStream } from './live'
 import { facebookSource } from './facebook'
 import { instagramSource } from './meta'
 import * as pgStore from './pg-store'
+import { createRateLimiter } from './rate-limit'
 import { startScheduler, stopScheduler } from './scheduler'
 import { startFacebookSync, startInstagramSync, startYouTubeSync, stopSync } from './sync-worker'
 import { youtubeSource } from './youtube'
@@ -120,6 +121,17 @@ const origins = (process.env.CORS_ORIGIN ?? '').split(',').map((o) => o.trim()).
 if (origins.length) {
   app.use(`${API_BASE}/*`, cors({ origin: origins, allowHeaders: ['Content-Type'], allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], credentials: true }))
 }
+
+// Per-address request limit for the API (API_RATE_LIMIT a minute, default 600); sign-in has its own lockout (auth.ts).
+const rateLimit = createRateLimiter(Number(process.env.API_RATE_LIMIT) || 600)
+app.use(`${API_BASE}/*`, async (c, next) => {
+  const wait = rateLimit(clientAddress(c))
+  if (wait) {
+    c.header('Retry-After', String(wait))
+    return c.json({ error: { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' } }, 429)
+  }
+  await next()
+})
 
 app.use(
   `${API_BASE}/*`,
