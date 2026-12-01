@@ -32,6 +32,7 @@ import { dashboardExtras, onboardedOnlyExtras, utcIso } from '../dashboard'
 import { connectedPlatforms, queueSync, switchToAutoSync } from '../social'
 import { liveDocuments } from '../documents'
 import { filterInfluencers, poolInfluencers, visibleInfluencers } from '../domain'
+import { allowedEmailDomainsText, emailDomainAllowed } from '@/lib/email-policy'
 import { all, api, apiError, forbidden, notFound, readJson } from '../utils'
 import { followUpBucket, isMine, withInfluencer } from './calls'
 
@@ -121,6 +122,7 @@ export const workspaceHandlers = [
     const body = await readJson<TeamMemberCreate>(request)
     const email = body.email?.trim().toLowerCase() ?? ''
     if (!isEmail(email)) return apiError(422, 'validation_error', 'Enter a valid email')
+    if (!emailDomainAllowed(email)) return apiError(422, 'validation_error', `Use a company email (${allowedEmailDomainsText()})`)
     if (!ROLES.includes(body.role)) return apiError(422, 'validation_error', 'Choose a role')
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     if (!name) return apiError(422, 'validation_error', 'Enter a name')
