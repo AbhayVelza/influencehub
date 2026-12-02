@@ -224,11 +224,11 @@ member picked in "Acting as" (`resolveActingUid`, `src/backend/db.ts`, falls bac
 
 - `POST /auth/sign-in {email, password}` → 200 `User` + cookie · 401 `invalid_credentials` "Wrong email or password."
   (same reply for an unknown email) · 403 `inactive` · 429 `too_many_requests` after 5 wrong passwords for an email
-  (15 minutes, in memory).
+  from the same address (15 minutes, in memory; see "Auth hardening").
 - Every API request (server mode) needs the `x-origin-secret` header Vercel adds when Render's `ORIGIN_SECRET` is set,
   else 403 `forbidden_origin` "Use InfluenceHub through its web address." (`server/origin-guard.ts`).
-- Every API request (server mode): at most `API_RATE_LIMIT` (default 600) a minute per caller address (first
-  X-Forwarded-For entry), else 429 `rate_limited` "Too many requests. Wait a minute and try again." with
+- Every API request (server mode): at most `API_RATE_LIMIT` (default 600) a minute per caller address (see
+  "Auth hardening"), else 429 `rate_limited` "Too many requests. Wait a minute and try again." with
   `Retry-After` in seconds (`server/rate-limit.ts`, in memory). Set high because the office shares one address.
 - `GET /auth/session` → the signed-in `User`, or 401. `POST /auth/sign-out` → 204 (deletes the session and cookie).
 - `POST /auth/password {current_password, new_password}` → 204, signs you out everywhere else · 422 `wrong_password`
@@ -251,7 +251,7 @@ member picked in "Acting as" (`resolveActingUid`, `src/backend/db.ts`, falls bac
   first."). A soft delete: the record gets `deleted_at` and stays in `GET /team` so history (calls, packages,
   activity) still shows the name; the Settings list hides it, `PATCH` answers 404, and its email can be added again.
 - **Uploads**: `POST /documents/presign` returns `upload_url` = `/api/v1/files/<key>` (prototype: `"local-file:<key>"`);
-  `documentsApi.upload` PUTs the file there (the server checks the key came from a presign, stores it in the `files`
+  `documentsApi.upload` PUTs the file there (the server checks the key came from a presign and that the same member PUTs it, else 403 `forbidden`; stores it in the `files`
   table) and `POST /influencers/{id}/documents` saves the metadata (`storage_key`). `GET /documents/{id}/download`
   returns `{url}` = the same `/api/v1/files/<key>`, which serves the file. `POST /imports/csv/presign` returns
   `"local-upload:<key>"` (`src/lib/upload-targets.ts`).
@@ -514,3 +514,16 @@ Rules the forms already applied are now also checked by the handlers, so every c
 
 ## Email domain allowlist (server mode)
 Sign-in, new members and existing sessions are limited to `ALLOWED_EMAIL_DOMAINS` (comma-separated; default `velzaglobal.com,velzaglobal.in,velzaglobal.ph`; set it empty to turn off). Checked in `POST /team` (422), `POST /auth/sign-in` (403 `email_domain_not_allowed`) and on every request via the session, so a non-company member is signed out. `ADMIN_EMAIL` must be on an allowed domain. Prototype mode: off. Existing brute-force lockout, per-address rate limit and ORIGIN_SECRET are unchanged.
+
+## Auth hardening (server mode)
+- **Client address** (`addressFromHeaders`, `server/lockout.ts`): used by the per-address rate limit and the 20-failure
+  address lockout. Never the leftmost `X-Forwarded-For` entry (the caller writes it). With `ORIGIN_SECRET` set (so only
+  Vercel reaches the API): `x-vercel-forwarded-for`, else `x-real-ip`; otherwise (and as a fallback) the rightmost
+  `X-Forwarded-For` entry; no header: `direct`. Without `ORIGIN_SECRET` the Vercel headers are ignored (anyone could send them).
+- **Sign-in lockout:** 5 wrong passwords lock an email + client address pair for 15 minutes (429 `too_many_requests`), so
+  someone elsewhere can't lock a colleague out; 20 from one address (any emails) still lock that address. A right
+  password clears the pair. Trade-off: one email can be tried 5 times from each address.
+- **`POST /auth/password`:** a wrong current password (422 `wrong_password`) counts on the same counters (the member's
+  email + address, and the address); when locked: 429 `too_many_requests`, before the password is checked. A right one clears the pair.
+- **`PUT /files/<key>`:** `POST /documents/presign` records the member id on the pending upload; a PUT by anyone else
+  is 403 `forbidden` "This upload was started by another member." (the type and size checks are unchanged).

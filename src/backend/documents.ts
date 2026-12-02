@@ -40,6 +40,9 @@ export function findDocument(id: string, user: User): { doc: StoredDocument; inf
  * May `user` read the file stored under `key` (GET /files/{key} on the API server)? Only as the file of a live
  * document they may download, the same rule as GET /documents/{id}/download. Brand specialists never read documents.
  */
+/** Only the member who got the upload URL (presign) may PUT the file to it. */
+export const mayUploadTo = (upload: Pick<PendingUpload, 'member_id'>, uid: string | undefined) => !!uid && upload.member_id === uid
+
 export function mayReadFile(key: string, user: User): boolean {
   if (user.role === 'brand_specialist') return false
   const doc = liveDocuments().find((d) => d.storage_key === key)

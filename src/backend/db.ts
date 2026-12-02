@@ -46,6 +46,8 @@ export interface StoredJob {
 
 /** An upload the presign step prepared; `blob` arrives with the PUT. */
 export interface PendingUpload {
+  /** The member who asked for the upload URL: only they may PUT the file to it. */
+  member_id?: string
   influencer_id: string
   type: InfluencerDocument['type']
   file_name: string

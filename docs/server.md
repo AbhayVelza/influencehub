@@ -8,8 +8,8 @@ With `VITE_API_SERVER=true`, InfluenceHub has two parts: **PostgreSQL** for all 
 
 - **Sign-in (`server/auth.ts`):** email + password; passwords are hashed with scrypt in `credentials`. A successful
   sign-in sets an HttpOnly session cookie (30 days; the token is stored hashed in `sessions`, so restarts keep people
-  signed in). Five wrong passwords lock an email for 15 minutes, and 20 from one address (any emails) lock that
-  address; passwords are 8–200 characters. Changing a password, or an admin setting one, signs
+  signed in). Five wrong passwords for an email from one address lock that email there for 15 minutes, and 20 from one
+  address (any emails) lock that address; wrong current passwords on `/auth/password` count the same; passwords are 8–200 characters. Changing a password, or an admin setting one, signs
   that person out everywhere else.
 - **API server (`server/main.ts`):** the services (`src/services`) call `/api/v1/...` with the session cookie. The
   server refuses requests without a session (401) or from a deactivated member (403), then runs the business rules in `src/backend/handlers` (stages, claims, pool, scoping, permissions, duplicates,
@@ -20,7 +20,7 @@ With `VITE_API_SERVER=true`, InfluenceHub has two parts: **PostgreSQL** for all 
   save, unless a rule that runs inside a read changed data and said so (`noteChangedOnRead`: auto-release, link
   expiry, a job, the one-time category upgrade); `tests/workspace.test.ts` checks that no other read writes.
   `server/relational.ts` maps the app's records to rows and back.
-- **Document files:** `PUT /api/v1/files/<key>` (only for a key handed out by `POST /documents/presign`) stores the
+- **Document files:** `PUT /api/v1/files/<key>` (only for a key handed out by `POST /documents/presign`, and only by the member who got it: 403 `forbidden` for anyone else) stores the
   file in the `files` table; `GET /api/v1/files/<key>` serves it,
   only to a member who may download that document (the rule of `GET /documents/{id}/download`; 404 otherwise).
 - **One request at a time, one server:** the server is the only writer, so the rules hold for the whole team (two
@@ -262,7 +262,9 @@ PostgreSQL 17 client tools (`pg_dump`, `pg_restore`, `psql`; on Windows it finds
   `ORIGIN_SECRET`, and the server refuses API requests without the same value (403 `forbidden_origin`,
   `server/origin-guard.ts`). Set the same `ORIGIN_SECRET` in Vercel (Production and Preview) and Render; with none on
   Render every request is allowed. `/health` stays open. Rotating it: set the new value in Vercel, redeploy, then Render.
-- API requests are limited to `API_RATE_LIMIT` a minute per address (default 600; the office shares one address);
+- API requests are limited to `API_RATE_LIMIT` a minute per address (default 600; the office shares one address). The
+  address is `x-vercel-forwarded-for` / `x-real-ip` when `ORIGIN_SECRET` is set (only Vercel can reach the API then), else
+  the rightmost `X-Forwarded-For` entry; never the leftmost, which the caller writes;
   beyond it the server answers 429 `rate_limited` with `Retry-After`. Raise it in Render's environment if the team
   ever hits it.
 
@@ -274,7 +276,7 @@ Checked 26/11/2026 across the whole app; what protects it:
   enforced by the handlers (`src/lib/permissions.ts`, `canSee` / `findVisible` in `src/backend/domain.ts`, the Brand
   Specialist allowlist in `src/backend/handlers/index.ts`). Records an executive can't see answer 404, not 403.
 - **Sessions:** HttpOnly, `SameSite=Lax`, `Secure` over HTTPS; random 32-byte tokens stored as SHA-256 hashes; scrypt
-  password hashes; equal timing for unknown emails; sign-in lockouts per email and per address (above).
+  password hashes; equal timing for unknown emails; sign-in lockouts per email + address and per address (above), shared with password changes; uploads only by the member who got the URL.
 - **Headers:** the server adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, HSTS, `Referrer-Policy`,
   `Permissions-Policy` and a CSP (API answers: `default-src 'none'`; the app: `APP_CSP`); `vercel.json` sends the same
   for the app on Vercel. Inline scripts are not allowed (the theme script is `public/theme-init.js`). API answers are
@@ -288,8 +290,9 @@ Checked 26/11/2026 across the whole app; what protects it:
 - **Secrets:** only in `.env.local` / the Render dashboard; never logged (the Graph API token isn't in error messages).
 - **Platform APIs:** handles are checked against each platform's pattern before any API call.
 
-Known and accepted: a lockout can be triggered on purpose for someone's email (they wait 15 minutes or an admin
-resets the password); the per-address limit trusts the first `X-Forwarded-For` entry; dev-only tools have 4 moderate
+Known and accepted: the email lockout is per address, so one email can be tried 5 times from each address (the
+per-address limit of 20 still applies); without `ORIGIN_SECRET` the address is the proxy-added hop, which on Render is
+Vercel's egress address, so set `ORIGIN_SECRET`; dev-only tools have 4 moderate
 `npm audit` advisories (none in what runs in production).
 
 ## Troubleshooting

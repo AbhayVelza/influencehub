@@ -24,7 +24,7 @@ const api: Partial<Record<Role, APIRequestContext>> = {}
 async function session(baseURL: string, role: Role) {
   const ctx = await request.newContext({ baseURL })
   const res = await ctx.post(`${API}/auth/sign-in`, { data: { email: ACCOUNTS[role].email, password: ACCOUNTS[role].password } })
-  expect(res.status(), `sign in as ${role}`).toBe(200)
+  expect(res.status(), `sign in as ${role} ${await res.text()}`).toBe(200)
   return ctx
 }
 
@@ -154,4 +154,44 @@ test('admin: Team & roles lists all four members; executives cannot add members'
   for (const role of Object.keys(ACCOUNTS) as Role[]) {
     await expect(page.getByText(ACCOUNTS[role].name).first()).toBeVisible()
   }
+})
+
+// Hardening: lockouts per email + address (the address comes from the rightmost X-Forwarded-For entry), password
+// changes share them, and only the member who got an upload URL may PUT to it.
+test('sign-in lockout is per email and address; a spoofed leftmost X-Forwarded-For does not reset it', async ({ baseURL }) => {
+  const anon = await request.newContext({ baseURL })
+  const { email, password } = ACCOUNTS.brand_specialist
+  const attempt = (pass: string, forwarded: string) => anon.post(`${API}/auth/sign-in`, { data: { email, password: pass }, headers: { 'X-Forwarded-For': forwarded } })
+  for (let i = 0; i < 5; i++) expect((await attempt('wrong-password', `203.0.113.${i}, 198.51.100.7`)).status()).toBe(401)
+  // Same real address (rightmost), different spoofed leftmost entry: still locked, even with the right password.
+  expect((await attempt(password, '203.0.113.99, 198.51.100.7')).status()).toBe(429)
+  // Another address is not locked, so a stranger can't lock a colleague out.
+  expect((await attempt(password, '198.51.100.8')).status()).toBe(200)
+  await anon.dispose()
+})
+
+test('wrong current passwords on /auth/password lock out like sign-in', async ({ baseURL }) => {
+  const ctx = await session(baseURL!, 'manager')
+  const change = (current: string) =>
+    ctx.post(`${API}/auth/password`, { data: { current_password: current, new_password: 'e2e-new-pass-123' }, headers: { 'X-Forwarded-For': '198.51.100.20' } })
+  for (let i = 0; i < 5; i++) expect((await change('wrong-password')).status()).toBe(422)
+  expect((await change(ACCOUNTS.manager.password)).status()).toBe(429)
+  await ctx.dispose()
+})
+
+test('only the member who got the upload URL may PUT to it', async () => {
+  const exec = api.executive!
+  const [inf] = (await ok(exec, 'get', '/influencers')).items
+  const presign = await ok(exec, 'post', '/documents/presign', {
+    influencer_id: inf.id,
+    type: 'agreement',
+    file_name: 'a.pdf',
+    content_type: 'application/pdf',
+    size: PDF.length,
+  })
+  const path = new URL(presign.upload_url, 'http://localhost').pathname
+  const other = await api.admin!.put(path, { data: PDF, headers: { 'Content-Type': 'application/pdf' } })
+  expect(other.status()).toBe(403)
+  expect((await other.json()).error.code).toBe('forbidden')
+  expect((await exec.put(path, { data: PDF, headers: { 'Content-Type': 'application/pdf' } })).status()).toBeLessThan(300)
 })

@@ -8,6 +8,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/lib/constants'
 import { allowedEmailDomainsText, emailDomainAllowed } from '@/lib/email-policy'
 import { OWNER_ID } from '@/lib/mode'
 import type { User } from '@/types'
+import { addressFromHeaders, createLockout } from './lockout'
 import * as pgStore from './pg-store'
 
 // Sign-in: email + password (scrypt hashes in `credentials`), then an HttpOnly session cookie whose token is stored
@@ -49,33 +50,12 @@ const weakPassword = () => apiError(422, 'weak_password', `Use ${MIN_PASSWORD_LE
 // Also re-checks the domain, so an existing session of a non-company email stops working.
 const activeMember = (id: string | undefined) => db.team.find((u) => u.id === id && u.is_active && emailDomainAllowed(u.email))
 
-/**
- * Five wrong passwords for an email lock it for 15 minutes; 20 wrong passwords from one address (any emails) lock that
- * address for 15 minutes too, so many emails can't be tried from one place. In memory (a restart clears it), at most
- * MAX_TRACKED entries each, oldest dropped first.
- */
-const failures = new Map<string, { count: number; until: number }>()
-const ipFailures = new Map<string, { count: number; until: number }>()
-const LOCK_MS = 15 * 60 * 1000
-const EMAIL_LIMIT = 5
-const IP_LIMIT = 20
-const MAX_TRACKED = 10_000
+const lockout = createLockout()
 
-const locked = (map: typeof failures, key: string, limit: number) => {
-  const entry = map.get(key)
-  return !!entry && entry.count >= limit && entry.until > Date.now()
-}
+/** The caller's address (see `addressFromHeaders`). */
+export const clientAddress = (c: Context) => addressFromHeaders((name) => c.req.header(name))
 
-function recordFailure(map: typeof failures, key: string) {
-  const entry = map.get(key)
-  const count = entry && entry.until > Date.now() ? entry.count + 1 : 1
-  map.delete(key)
-  map.set(key, { count, until: Date.now() + LOCK_MS })
-  if (map.size > MAX_TRACKED) map.delete(map.keys().next().value!)
-}
-
-/** The caller's address: the first X-Forwarded-For entry (Vercel / Render put the client there), else "direct". */
-export const clientAddress = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'direct'
+const tooManyAttempts = () => apiError(429, 'too_many_requests', 'Too many wrong passwords. Try again in 15 minutes.')
 
 type InTurn = <T>(task: () => Promise<T>) => Promise<T>
 type HandleApi = (request: Request, uid: string | undefined) => Promise<Response>
@@ -95,19 +75,16 @@ export function authRoutes(inTurn: InTurn, handleApi: HandleApi) {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
     const password = typeof body.password === 'string' ? body.password : ''
     const address = clientAddress(c)
-    if (locked(failures, email, EMAIL_LIMIT) || locked(ipFailures, address, IP_LIMIT)) {
-      return apiError(429, 'too_many_requests', 'Too many wrong passwords. Try again in 15 minutes.')
-    }
+    if (lockout.isLocked(email, address)) return tooManyAttempts()
     if (password.length > MAX_PASSWORD_LENGTH) return apiError(401, 'invalid_credentials', 'Wrong email or password.')
     if (!emailDomainAllowed(email)) return apiError(403, 'email_domain_not_allowed', `Sign-in is limited to company emails (${allowedEmailDomainsText()}).`)
     const member = await inTurn(async () => db.team.find((u) => u.email.toLowerCase() === email))
     const stored = member && (await pgStore.passwordHash(member.id))
     if (!(await verifyPassword(password, stored ?? DUMMY_HASH)) || !stored || !member) {
-      recordFailure(failures, email)
-      recordFailure(ipFailures, address)
+      lockout.fail(email, address)
       return apiError(401, 'invalid_credentials', 'Wrong email or password.')
     }
-    failures.delete(email)
+    lockout.clear(email, address)
     if (!member.is_active) return apiError(403, 'inactive', 'Your account has been deactivated. Ask an admin if this is a mistake.')
 
     const token = randomBytes(32).toString('base64url')
@@ -132,13 +109,19 @@ export function authRoutes(inTurn: InTurn, handleApi: HandleApi) {
   // Change your own password: re-checks the current one, then signs you out everywhere else.
   auth.post('/auth/password', async (c) => {
     const uid = await sessionUid(c)
-    if (!uid || !(await inTurn(async () => activeMember(uid)))) return apiError(401, 'unauthenticated', 'Sign in to continue.')
+    const me = uid ? await inTurn(async () => activeMember(uid)) : undefined
+    if (!uid || !me) return apiError(401, 'unauthenticated', 'Sign in to continue.')
+    // Wrong current passwords count like wrong sign-in passwords (same counters), so a stolen session can't guess it.
+    const address = clientAddress(c)
+    if (lockout.isLocked(me.email, address)) return tooManyAttempts()
     const body = await c.req.json<{ current_password?: unknown; new_password?: unknown }>().catch(() => ({}) as Record<string, unknown>)
     const stored = await pgStore.passwordHash(uid)
     const current = String(body.current_password ?? '')
     if (!stored || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, stored))) {
+      lockout.fail(me.email, address)
       return apiError(422, 'wrong_password', 'That isn’t your current password.')
     }
+    lockout.clear(me.email, address)
     if (weak(body.new_password)) return weakPassword()
     await pgStore.setPasswordHash(uid, await hashPassword(body.new_password as string))
     await pgStore.deleteSessions(uid, tokenHash(sessionToken(c)!))

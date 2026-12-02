@@ -7,6 +7,8 @@ import { E2E_ADMIN } from './e2e-server/accounts'
 const API_PORT = 3101
 const APP_PORT = 5196
 const NO_PLATFORMS = { META_ACCESS_TOKEN: '', META_IG_USER_ID: '', YOUTUBE_API_KEY: '', FACEBOOK_API_KEY: '' }
+// The test accounts use @e2e.test and the tests call the API directly: no company email-domain limit, no ORIGIN_SECRET.
+const NO_GUARDS = { ALLOWED_EMAIL_DOMAINS: '', ORIGIN_SECRET: '' }
 
 export default defineConfig({
   testDir: './e2e-server',
@@ -26,7 +28,7 @@ export default defineConfig({
       command: 'node --env-file-if-exists=.env.local e2e-server/start-server.mjs',
       url: `http://localhost:${API_PORT}/health`,
       reuseExistingServer: false,
-      env: { ...NO_PLATFORMS, PORT: String(API_PORT), ADMIN_EMAIL: E2E_ADMIN.email, ADMIN_PASSWORD: E2E_ADMIN.password, ADMIN_NAME: E2E_ADMIN.name },
+      env: { ...NO_PLATFORMS, ...NO_GUARDS, PORT: String(API_PORT), ADMIN_EMAIL: E2E_ADMIN.email, ADMIN_PASSWORD: E2E_ADMIN.password, ADMIN_NAME: E2E_ADMIN.name },
     },
     {
       command: `npx vite --port ${APP_PORT} --strictPort`,
