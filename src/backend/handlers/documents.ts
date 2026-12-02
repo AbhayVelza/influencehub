@@ -51,6 +51,7 @@ export const documentHandlers = [
 
     const key = `documents/${owner.inf.id}/${nextId('up')}-${body.file_name.replace(/[^\w.-]/g, '_')}`
     db.documentUploads.set(key, {
+      member_id: user.id,
       influencer_id: owner.inf.id,
       type: body.type,
       file_name: body.file_name.trim(),

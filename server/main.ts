@@ -9,7 +9,7 @@ import { getResponse } from 'msw'
 import { db, isRead, readChangedData, setActingUid } from '@/backend/db'
 import { handlers } from '@/backend/handlers'
 import { dropQueuedSyncedData, saveQueuedSyncedData, setProfileSource } from '@/backend/social'
-import { mayReadFile } from '@/backend/documents'
+import { mayReadFile, mayUploadTo } from '@/backend/documents'
 import { commitJobs, executeJob, revertJobs } from '@/backend/jobs'
 import { setPlatformData } from '@/backend/platform-data'
 import { apiError } from '@/backend/utils'
@@ -191,13 +191,16 @@ app.put(`${FILES}*`, async (c) => {
   fileTransferStarted()
   try {
     const key = fileKey(c.req.path)
+    const uid = await sessionUid(c)
     const data = new Uint8Array(await c.req.arrayBuffer())
     const upload = await inTurn(async () => {
       const entry = db.documentUploads.get(key)
       if (!entry || entry.uploading) return null
+      if (!mayUploadTo(entry, uid)) return 'not_yours' as const
       entry.uploading = true
       return entry
     })
+    if (upload === 'not_yours') return apiError(403, 'forbidden', 'This upload was started by another member.')
     if (!upload) return apiError(404, 'upload_missing', 'The file wasn’t expected. Choose it again.')
     if (!data.length || data.length > MAX_DOCUMENT_BYTES) {
       await inTurn(async () => {
