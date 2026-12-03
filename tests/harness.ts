@@ -112,12 +112,19 @@ export const logCall = (id: string, outcome: string, extra: Record<string, unkno
 export const move = (id: string, to: string, opts: { as?: string; reason?: string } = {}) =>
   api('POST', `/influencers/${id}/stage`, { as: opts.as, body: { to, reason: opts.reason } })
 
-/** Takes an influencer to Onboarded the standard way: interested call, agreement, insights. */
+export const rateCard = (extra: Record<string, unknown> = {}) => ({ per_reel: 12000, per_post: 8000, per_story: 3000, complimentary: '1 story free with every reel', ...extra })
+
+/** Saves a rate card (the Onboarded rule needs at least one rate). */
+export const saveRateCard = (id: string, card: Record<string, unknown> | null = rateCard(), as?: string) =>
+  api('PATCH', `/influencers/${id}`, { as, body: { rate_card: card } })
+
+/** Takes an influencer to Onboarded the standard way: interested call, agreement, insights, rate card. */
 export async function onboard(id: string) {
   await logCall(id, 'interested')
   await move(id, 'contacted')
   await uploadDocument(id, agreement())
   await uploadDocument(id, insights())
+  await saveRateCard(id)
   const res = await move(id, 'onboarded')
   if (res.status !== 200) throw new Error(`onboard: ${res.status} ${JSON.stringify(res.body)}`)
 }

@@ -7,8 +7,8 @@ page_size }`. Errors → `{ error: { code, message } }` (`contract-decisions.md`
 `PUT` / `GET /files/<key>` (stored in PostgreSQL).
 - GET /influencers (q, category[], platform[], country[], state[], city[], stage[], assigned_to[], reach_min,
   reach_max, followers_min, followers_max, agreement=signed|missing, insights=received|missing, sort, page, page_size) · GET /influencers/filter-options (same filters as the list, no sort / paging → options with faceted counts; `contract-decisions.md`, Filter options)
-- POST /influencers · GET/PATCH/DELETE /influencers/{id} · GET /influencers/check-handle?platform=&handle=
-- POST /influencers/{id}/stage {to, reason} · POST /influencers/bulk {ids, action, value}
+- POST /influencers · GET/PATCH/DELETE /influencers/{id} (PATCH takes `rate_card: {per_reel?, per_post?, per_story?, complimentary?} | null`: replaces the card, null clears it; `contract-decisions.md`, Rate card) · GET /influencers/check-handle?platform=&handle=
+- POST /influencers/{id}/stage {to, reason} (→ onboarded from contacted: 422 `requirement_missing` without a rate card that has a rate) · POST /influencers/bulk {ids, action, value}
 - GET /influencers/{id}/activity · POST /influencers/{id}/accounts · POST /influencers/merge
 - PATCH /accounts/{id} {metrics} · POST /accounts/{id}/sync → {job_id} · POST /accounts/{id}/connect-link
   {send_email?} → {url, expires_at, emailed_to} · GET /accounts/{id}/snapshots · GET /accounts/{id}/media

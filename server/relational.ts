@@ -50,7 +50,7 @@ export const rowKey = (table: string, row: Row) => spec(table).pk.map((k) => Str
 /** Columns PostgreSQL fills itself; never written, left out of comparisons. */
 const SERVER_COLUMNS = new Set(['seq', 'applied_at'])
 const DATE_COLUMNS = new Set(['period_start', 'period_end', 'signed_on', 'valid_until'])
-const BIGINT_COLUMNS = new Set(['total_reach', 'audience'])
+const BIGINT_COLUMNS = new Set(['total_reach', 'audience', 'rate_per_reel', 'rate_per_post', 'rate_per_story'])
 
 /** JSON with sorted keys, so equal data always compares equal. */
 export function canonical(value: unknown): string {
@@ -184,6 +184,9 @@ export function toRows(): Rows {
       has_agreement: doc?.agreement ?? false,
       insights_count: doc?.insights ?? 0,
       ever_onboarded: everOnboarded(inf),
+      rate_per_reel: inf.rate_card?.per_reel ?? null, rate_per_post: inf.rate_card?.per_post ?? null,
+      rate_per_story: inf.rate_card?.per_story ?? null, rate_complimentary: inf.rate_card?.complimentary ?? null,
+      rate_updated_at: inf.rate_card?.updated_at ?? null, rate_updated_by: inf.rate_card?.updated_by ?? null,
       claimed_at: inf.assigned_to && own?.type === 'claimed' && own.actor === inf.assigned_to ? own.created_at : null,
       stage_before_hold: inf.stage === 'on_hold' ? (acts.holdFrom.get(inf.id) ?? null) : null,
       stage_changed_at: acts.lastMove.get(inf.id)?.created_at ?? inf.created_at,
@@ -314,6 +317,10 @@ export function fromRows(rows: Rows) {
         address_collected: r.chk_address_collected, ig_connected: r.chk_ig_connected,
       },
       documents: null,
+      rate_card: r.rate_updated_at === null ? null : {
+        per_reel: r.rate_per_reel, per_post: r.rate_per_post, per_story: r.rate_per_story,
+        complimentary: r.rate_complimentary, updated_at: r.rate_updated_at, updated_by: r.rate_updated_by,
+      },
       created_at: r.created_at, updated_at: r.updated_at,
     } as Influencer
     return inf

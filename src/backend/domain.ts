@@ -3,6 +3,7 @@ import { csvCell } from '@/lib/csv'
 import { dayKey, formatDate, todayKey } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { audienceOf, instagramFollowers, normalizeHandle, PLATFORM_META, PLATFORMS, primaryAccount, toRef } from '@/lib/platforms'
+import { hasRate } from '@/lib/rate-card'
 import { fieldSchemas, normalizeEmailField, normalizePhone } from '@/lib/schemas'
 import { getAllowedTransitions, isOverride, ONBOARDED_OR_LATER, overrideBlockReason, STAGE_TRANSITIONS } from '@/lib/stages'
 import type {
@@ -235,6 +236,7 @@ export function createInfluencer(body: InfluencerCreate, source: 'lookup' | 'man
     notes: body.notes ?? null,
     onboarding_checklist: { called: false, agreement_signed: false, insights_received: false, address_collected: address != null, ig_connected: false },
     documents: null,
+    rate_card: null,
     created_at: now,
     updated_at: now,
   }
@@ -534,13 +536,14 @@ export function changeStage(
       const missing = [
         !hasCurrentAgreement(inf.id) && 'the signed agreement',
         !hasInsightsSummary(inf.id) && 'an insights summary',
+        !hasRate(inf.rate_card) && 'a rate card with at least one rate',
       ].filter(Boolean)
       if (missing.length) {
         return {
           ok: false,
           status: 422,
           code: 'requirement_missing',
-          message: `Upload ${missing.join(' and ')} before moving to Onboarded`,
+          message: `Add ${missing.join(' and ')} before moving to Onboarded`,
         }
       }
     }

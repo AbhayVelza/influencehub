@@ -13,6 +13,7 @@ import {
 import { useMe } from '@/hooks/use-me'
 import { STAGE_META } from '@/lib/constants'
 import { missingOnboardingDocuments } from '@/lib/documents'
+import { hasRate } from '@/lib/rate-card'
 import { getOverrideTargets, getStandardTransitions } from '@/lib/stages'
 import { cn } from '@/lib/utils'
 import type { Influencer, Stage } from '@/types'
@@ -36,16 +37,17 @@ export function StageControl({ influencer, previousStage, hasInterestedCall, has
   const standard = getStandardTransitions(from, me.role, previousStage)
   // Up to Onboarded only, and none once the creator is onboarded (src/lib/stages.ts).
   const overrides = getOverrideTargets(from, me.role, { previousStage, everOnboarded: influencer.ever_onboarded })
-  // An override into Onboarded still needs the signed agreement; the mover asks for it first when it's missing.
-  const hasAgreement = !!influencer.documents?.has_agreement
 
-  // Entering Onboarded from Contacted needs a current agreement and an insights summary (resuming from hold doesn't).
+  // Entering Onboarded from Contacted needs a current agreement, an insights summary and a rate card (resuming from
+  // hold doesn't). An override into Onboarded always opens the mover's steps (agreement if missing, optional rate card).
   const needsDocuments = (to: Stage) => to === 'onboarded' && from === 'contacted'
+  const hasAgreement = !!influencer.documents?.has_agreement
   const missingDocuments = missingOnboardingDocuments(influencer.documents)
   const hasDocuments = missingDocuments.length === 0
+  const hasRateCard = hasRate(influencer.rate_card)
 
   const requirementMet = (to: Stage) =>
-    to === 'contacted' ? hasInterestedCall : to === 'package_sent' ? hasTrackedPackage : needsDocuments(to) ? hasDocuments : undefined
+    to === 'contacted' ? hasInterestedCall : to === 'package_sent' ? hasTrackedPackage : needsDocuments(to) ? hasDocuments && hasRateCard : undefined
 
   const hint = (to: Stage) => {
     if (to === 'contacted' && !hasInterestedCall) return 'Log call…'
@@ -54,6 +56,7 @@ export function StageControl({ influencer, previousStage, hasInterestedCall, has
       if (missingDocuments.length === 2) return 'Upload agreement + insights…'
       return missingDocuments[0] === 'agreement' ? 'Upload agreement…' : 'Upload insights…'
     }
+    if (needsDocuments(to) && !hasRateCard) return 'Add rate card…'
     if (to === previousStage && from === 'on_hold') return 'Resume'
     if (to === 'on_hold' || to === 'rejected') return '…'
     return null
@@ -99,7 +102,7 @@ export function StageControl({ influencer, previousStage, hasInterestedCall, has
                 {overrides.map((to) => (
                   <DropdownMenuItem
                     key={to}
-                    onSelect={() => mover.requestMove(influencer, to, { override: true, requirementMet: to === 'onboarded' ? hasAgreement : undefined })}
+                    onSelect={() => mover.requestMove(influencer, to, { override: true })}
                   >
                     <StageDot stage={to} />
                     {STAGE_META[to].label}

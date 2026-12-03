@@ -527,3 +527,23 @@ Sign-in, new members and existing sessions are limited to `ALLOWED_EMAIL_DOMAINS
   email + address, and the address); when locked: 429 `too_many_requests`, before the password is checked. A right one clears the pair.
 - **`PUT /files/<key>`:** `POST /documents/presign` records the member id on the pending upload; a PUT by anyone else
   is 403 `forbidden` "This upload was started by another member." (the type and size checks are unchanged).
+
+## Rate card (03/12/2026)
+
+- Per influencer: `rate_card` {`per_reel`, `per_post`, `per_story` (whole rupees, INR, integers ≥ 0, up to 1,000,000,000,
+  each nullable), `complimentary` (free text, up to 500 characters, nullable), `updated_at`, `updated_by`} or null. Stored
+  as six nullable columns on `influencers` (`rate_*`; additive `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, nothing
+  to migrate: existing influencers have none). Not part of CSV import, export or duplicate checks; a duplicate merge keeps
+  the kept record's card, or takes the merged one's when the kept one has none.
+- Written only through `PATCH /influencers/{id}` with `rate_card` (same access as any influencer edit: you must see the
+  influencer; the UI hides Edit without `influencer:edit`). The body is validated by `rateCardInputSchema`
+  (`src/lib/schemas.ts`): a negative, fractional or non-numeric rate, or a complimentary text over 500 characters → 422
+  `validation_error`. `updated_at` / `updated_by` are set by the server. `null` clears the card; an all-empty card is stored
+  as is and counts as having no rate. Logged as an `updated` activity with the field `rate_card`.
+- The Onboarded rule: a standard move Contacted → Onboarded also needs `hasRate(rate_card)` (at least one of the three
+  rates; 0 counts as given; the complimentary text alone doesn't), otherwise 422 `requirement_missing` ("Add ... a rate card
+  with at least one rate before moving to Onboarded"). Bulk moves follow it (they never override). An admin override into
+  Onboarded needs only the agreement, as before, and may skip the card. Resuming from On Hold or a returned Welcome Kit doesn't ask.
+- UI: `useStageMover` adds the rate card as the last step after the agreement and insights steps ("Step x of y"), prefilled
+  when a card exists. An override into Onboarded always shows the step, with a Skip button, then asks for the reason. The
+  profile's Overview shows the card (₹12,000) with Edit/Add, which may save an empty card.

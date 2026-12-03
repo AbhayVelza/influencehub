@@ -155,6 +155,8 @@ export interface Influencer {
   onboarding_checklist: OnboardingChecklist
   /** Derived from the documents; null while the influencer is unassigned (documents are never shown for the pool). */
   documents: DocumentSummary | null
+  /** What they charge, asked when they move to Onboarded; null until given. */
+  rate_card: RateCard | null
   /**
    * Derived on every read (never stored): has been Onboarded or later at some point. Once true, no admin override
    * is allowed (`overrideBlockReason` in src/lib/stages.ts). Optional only because stored records don't carry it.
@@ -259,6 +261,21 @@ export interface MediaItem {
 // Documents
 
 export type DocumentType = 'insights_summary' | 'agreement'
+
+/** Rates in whole rupees (INR) and what is thrown in free with them. Each field is optional; the Onboarded move needs a rate. */
+export interface RateCardInput {
+  per_reel: number | null
+  per_post: number | null
+  per_story: number | null
+  /** Free text, e.g. "1 story free with every reel". */
+  complimentary: string | null
+}
+
+export interface RateCard extends RateCardInput {
+  updated_at: ISODateString
+  /** User id. */
+  updated_by: string
+}
 
 /** What an influencer has on file; drives the list's Docs column and the Onboarded rule. */
 export interface DocumentSummary {
@@ -494,9 +511,21 @@ export type InfluencerCreate = Pick<Influencer, 'name' | 'category'> &
 export type InfluencerUpdate = Partial<
   Omit<
     Influencer,
-    'id' | 'stage' | 'created_at' | 'updated_at' | 'accounts' | 'total_reach' | 'is_verified' | 'profile_pic_url' | 'documents'
+    | 'id'
+    | 'stage'
+    | 'created_at'
+    | 'updated_at'
+    | 'accounts'
+    | 'total_reach'
+    | 'is_verified'
+    | 'profile_pic_url'
+    | 'documents'
+    | 'rate_card'
   >
->
+> & {
+  /** null clears the rate card; updated_at / updated_by are set by the server. */
+  rate_card?: Partial<RateCardInput> | null
+}
 
 /** Manual accounts only: type the stats in. */
 export interface AccountUpdate {

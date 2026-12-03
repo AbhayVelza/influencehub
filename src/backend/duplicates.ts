@@ -110,6 +110,7 @@ export function mergeInfluencers(keep: Influencer, merge: Influencer, choices: M
     keep.accounts.push({ ...account, influencer_id: keep.id, is_primary: false })
   }
   keep.tags = [...new Set([...keep.tags, ...merge.tags])]
+  keep.rate_card ??= merge.rate_card
   for (const key of Object.keys(keep.onboarding_checklist) as (keyof Influencer['onboarding_checklist'])[]) {
     keep.onboarding_checklist[key] ||= merge.onboarding_checklist[key]
   }

@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS influencers (
   has_agreement         boolean NOT NULL DEFAULT false,
   insights_count        integer NOT NULL DEFAULT 0,
   ever_onboarded        boolean NOT NULL DEFAULT false,
+  rate_per_reel         bigint CHECK (rate_per_reel >= 0),
+  rate_per_post         bigint CHECK (rate_per_post >= 0),
+  rate_per_story        bigint CHECK (rate_per_story >= 0),
+  rate_complimentary    text,
+  rate_updated_at       timestamptz,
+  rate_updated_by       text,
   claimed_at            timestamptz,
   stage_before_hold     text,
   stage_changed_at      timestamptz NOT NULL,
@@ -72,6 +78,13 @@ CREATE TABLE IF NOT EXISTS influencers (
   CHECK (address_line1 IS NULL OR (address_city IS NOT NULL AND address_state IS NOT NULL
          AND address_postal_code IS NOT NULL AND address_country IS NOT NULL))
 );
+-- Rate card (asked when moving to Onboarded). Additive: older databases get the columns here.
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_per_reel bigint CHECK (rate_per_reel >= 0);
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_per_post bigint CHECK (rate_per_post >= 0);
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_per_story bigint CHECK (rate_per_story >= 0);
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_complimentary text;
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_updated_at timestamptz;
+ALTER TABLE influencers ADD COLUMN IF NOT EXISTS rate_updated_by text;
 CREATE INDEX IF NOT EXISTS influencers_stage_ix      ON influencers (stage);
 CREATE INDEX IF NOT EXISTS influencers_owner_ix      ON influencers (assigned_to, stage);
 CREATE INDEX IF NOT EXISTS influencers_pool_ix       ON influencers (created_at DESC) WHERE assigned_to IS NULL;

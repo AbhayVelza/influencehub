@@ -32,7 +32,7 @@ active filters stay visible. `CollapsibleFilters` in `components/common/collapsi
    Owner ▾, Log call, Create Welcome Kit (hidden for Rejected; the Welcome Kits page picker skips them too), ⋯) + stage stepper. Left: **Social accounts** — a list of accounts (tabs), each
    with its platform's stat cards (`PLATFORM_META` labels), method + status (Sync now / Send connect link (copy or
    email) / Edit stats), growth chart where snapshots exist, recent posts (Instagram, YouTube); + Add account (with
-   duplicate check). Right tabs: Overview, Calls, Welcome Kits, Documents, Activity. Overview's address form has an optional "Follow up on" (calendar; sets a follow-up without logging a call).
+   duplicate check). Right tabs: Overview, Calls, Welcome Kits, Documents, Activity. Overview has a Rate card section (per reel / post / story in ₹, complimentary text, Edit for whoever can edit the influencer) and its address form has an optional "Follow up on" (calendar; sets a follow-up without logging a call).
 5. **Add / Import modal**: Look up a profile (platform + username → job → preview with the platform's stats, "Also
    found" linked accounts → details → duplicate check → save); Manual (several accounts, personal-profile toggle,
    audience for manual accounts); CSV (per-platform columns, optional "Added on" date column, preview w/ errors +

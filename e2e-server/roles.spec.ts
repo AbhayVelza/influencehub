@@ -28,7 +28,7 @@ async function session(baseURL: string, role: Role) {
   return ctx
 }
 
-async function ok(ctx: APIRequestContext, method: 'get' | 'post', path: string, data?: unknown) {
+async function ok(ctx: APIRequestContext, method: 'get' | 'post' | 'patch', path: string, data?: unknown) {
   const res = await ctx[method](`${API}${path}`, { data })
   expect(res.status(), `${method.toUpperCase()} ${path}: ${await res.text()}`).toBeLessThan(300)
   return res.status() === 204 ? null : res.json()
@@ -110,6 +110,7 @@ test('executive: onboards a creator (call, documents, stages), sends a Welcome K
     expect(put.status(), 'file upload').toBeLessThan(300)
     await ok(exec, 'post', `/influencers/${inf.id}/documents`, { key: presign.key, title: doc.type, ...doc })
   }
+  await ok(exec, 'patch', `/influencers/${inf.id}`, { rate_card: { per_reel: 12000, per_post: null, per_story: null, complimentary: null } })
   await ok(exec, 'post', `/influencers/${inf.id}/stage`, { to: 'onboarded' })
   await ok(exec, 'post', '/packages', {
     influencer_id: inf.id,

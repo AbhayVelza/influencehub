@@ -194,7 +194,7 @@ SDLC specification, section 9). Ids are the app's ids (`inf_…`, `call_…`, `u
 |---|---|
 | `team_members` | `User`; soft delete via `deleted_at`; email unique among undeleted members |
 | `categories` | name (unique, case-insensitive), is_active |
-| `influencers` | `Influencer` with the address and checklist as columns; `category_id` → categories, `assigned_to` → team_members. Kept columns (`platforms`, `has_agreement`, `insights_count`, `ever_onboarded`, `claimed_at`, `stage_before_hold`, `stage_changed_at`, `search_text`) are written by the server for SQL use; the app never reads them back |
+| `influencers` | `Influencer` with the address, checklist and rate card (`rate_per_reel`, `rate_per_post`, `rate_per_story`, `rate_complimentary`, `rate_updated_at`, `rate_updated_by`; added to older databases by `ALTER TABLE … ADD COLUMN IF NOT EXISTS` in schema.sql) as columns; `category_id` → categories, `assigned_to` → team_members. Kept columns (`platforms`, `has_agreement`, `insights_count`, `ever_onboarded`, `claimed_at`, `stage_before_hold`, `stage_changed_at`, `search_text`) are written by the server for SQL use; the app never reads them back |
 | `social_accounts` | `SocialAccount`; unique (`platform`, `handle`); one primary per influencer; `metrics` jsonb; kept `audience` |
 | `account_snapshots` | audience history written by each sync: one row per account per IST day, the last 365 days (older rows pruned by each sync and by the daily scheduler clean-up); never loaded into memory |
 | `account_media` | the recent posts the last sync returned (`position` 0 = newest; `likes` null when hidden), replaced per sync; never loaded into memory |

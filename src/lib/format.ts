@@ -11,6 +11,12 @@ export function formatCompact(value: number | null | undefined): string {
   return compactFormatter.format(value)
 }
 
+/** Whole rupees: 12000 → "₹12,000", 120000 → "₹1,20,000". */
+export function formatRupees(value: number | null | undefined): string {
+  if (value == null) return '—'
+  return `₹${fullFormatter.format(value)}`
+}
+
 /** Grouped with Indian separators: 1245000 → "12,45,000". */
 export function formatNumber(value: number | null | undefined): string {
   if (value == null) return '—'

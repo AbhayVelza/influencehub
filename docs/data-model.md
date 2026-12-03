@@ -13,9 +13,9 @@ Source of truth: `src/types/index.ts`. Update both together.
   on_hold → previous stage/rejected; rejected → data_gathered (manager/admin only). Admin can override up to Onboarded
   (targets: data_gathered, contacted, onboarded, on_hold, rejected; never package_sent or delivered), and not at all
   once a creator has ever been onboarded (also when Rejected or On Hold after that; `ever_onboarded`). An override into
-  Onboarded still needs a current agreement.
+  Onboarded still needs a current agreement (it may skip the rate card).
   → contacted requires a call log with outcome "interested"; → onboarded (from contacted) requires a current
-  agreement and at least one insights summary; → package_sent requires a package with courier + tracking number.
+  agreement, at least one insights summary and a rate card with at least one rate; → package_sent requires a package with courier + tracking number.
 - **CallOutcome**: interested, not_interested, call_back, no_answer, wrong_number
 - **DocumentType**: insights_summary, agreement
 - **PackageStatus**: preparing, sent, in_transit, delivered, returned
@@ -43,7 +43,9 @@ Source of truth: `src/types/index.ts`. Update both together.
   postal_code, country}, city, state, country, profile_pic_url (primary account's), is_verified (any account),
   accounts[] (≥1, primary first), total_reach, stage, assigned_to, tags[], notes,
   onboarding_checklist {called, agreement_signed, insights_received, address_collected, ig_connected},
-  documents {insights_count, has_agreement} | null (derived; null while unassigned), created_at, updated_at
+  documents {insights_count, has_agreement} | null (derived; null while unassigned),
+  rate_card {per_reel, per_post, per_story (whole rupees, INR, ≥ 0, each nullable), complimentary (free text ≤ 500,
+  nullable), updated_at, updated_by} | null, created_at, updated_at
 - **CallLog**: id, influencer_id, called_by, outcome, notes, follow_up_date, follow_up_done, created_at
 - **Package**: id, influencer_id, items [{name, qty}], address, courier, tracking_number, status, sent_at, delivered_at
 - **Document**: id, influencer_id, type, title, file_name, content_type, size (bytes), uploaded_by, uploaded_at, notes.

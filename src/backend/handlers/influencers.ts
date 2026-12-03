@@ -17,11 +17,13 @@ import type {
   InfluencerCreate,
   InfluencerUpdate,
   Platform,
+  RateCard,
   ReleaseRequest,
   Stage,
   StageChangeRequest,
 } from '@/types'
 import { formatDateTime } from '@/lib/format'
+import { rateCardInputSchema } from '@/lib/schemas'
 import { currentUser, db, documentSummaries, findAccount, findInfluencer, logActivity, nextId, nowIso } from '../db'
 import {
   cleanTags,
@@ -407,9 +409,21 @@ export const influencerHandlers = [
       logActivity(inf.id, 'assigned', { from: inf.assigned_to, to: body.assigned_to })
     }
 
+    let rateCard: RateCard | null | undefined
+    if (body.rate_card !== undefined) {
+      if (body.rate_card === null) rateCard = null
+      else {
+        const parsed = rateCardInputSchema.safeParse(body.rate_card)
+        if (!parsed.success) return apiError(422, 'validation_error', parsed.error.issues[0]?.message ?? 'Invalid rate card')
+        // An empty card is no card: the Onboarded rule asks for one again.
+        rateCard = { ...parsed.data, updated_at: nowIso(), updated_by: user.id }
+      }
+    }
+
     const changed = Object.keys(body).filter((k) => k !== 'assigned_to')
-    const { onboarding_checklist, ...rest } = body
+    const { onboarding_checklist, rate_card: _rateCard, ...rest } = body
     Object.assign(inf, rest)
+    if (rateCard !== undefined) inf.rate_card = rateCard
     if (onboarding_checklist) inf.onboarding_checklist = { ...inf.onboarding_checklist, ...onboarding_checklist }
     if (body.address !== undefined) inf.onboarding_checklist.address_collected = body.address != null
     inf.updated_at = nowIso()

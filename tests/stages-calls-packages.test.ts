@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseDateTimeInput, withPickedDay } from '@/lib/format'
 import { db } from '@/backend/db'
-import { address, addMember, agreement, api, influencer, insights, logCall, move, onboard, resetWorkspace, uploadDocument } from './harness'
+import { address, addMember, agreement, api, influencer, insights, logCall, move, onboard, resetWorkspace, saveRateCard, uploadDocument } from './harness'
 
 // Sections 3.2–3.4 of the SDLC spec: stages, calls and follow-ups, Welcome Kits (packages).
 beforeEach(resetWorkspace)
@@ -47,6 +47,11 @@ describe('stages', () => {
     expect(half.status).toBe(422)
     expect(half.body.error.message).toMatch(/insights/i)
     await uploadDocument(id, insights())
+    const noRate = await move(id, 'onboarded')
+    expect(noRate.status).toBe(422)
+    expect(noRate.body.error.code).toBe('requirement_missing')
+    expect(noRate.body.error.message).toMatch(/rate card/i)
+    await saveRateCard(id)
     expect((await move(id, 'onboarded')).status).toBe(200)
   })
 

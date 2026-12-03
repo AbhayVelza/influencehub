@@ -8,6 +8,7 @@ const FIELD_LABELS: Record<string, string> = {
   instagram_handle: 'Instagram handle',
   onboarding_checklist: 'onboarding checklist',
   profile_url: 'profile link',
+  rate_card: 'rate card',
 }
 
 const stageLabel = (s: unknown) => STAGE_META[s as Stage]?.label ?? String(s)

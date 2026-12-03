@@ -14,11 +14,13 @@ import { Label } from '@/components/ui/label'
 import { useCategories } from '@/hooks/use-categories'
 import { useCan } from '@/hooks/use-me'
 import { useSetFollowUp } from '@/features/calls/queries'
-import { parseDateTimeInput, todayKey } from '@/lib/format'
+import { formatDate, formatRupees, parseDateTimeInput, todayKey } from '@/lib/format'
+import { RATE_FIELDS } from '@/lib/rate-card'
 import { addressWithFollowUpSchema, fieldSchemas, validateField } from '@/lib/schemas'
 import { getErrorMessage } from '@/services'
 import type { Address, Influencer, InfluencerUpdate, OnboardingChecklist } from '@/types'
 import { useUpdateInfluencer } from '../detail-queries'
+import { RateCardForm } from '../rate-card/rate-card-form'
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -204,6 +206,7 @@ export function OverviewTab({ influencer }: { influencer: Influencer }) {
   const crm = useCan('crm:access')
   const categories = useCategories()
   const [editingAddress, setEditingAddress] = useState(false)
+  const [editingRate, setEditingRate] = useState(false)
 
   const save = (body: InfluencerUpdate) => update.mutateAsync(body)
   const categoryOptions = (categories.data?.items ?? [])
@@ -211,6 +214,8 @@ export function OverviewTab({ influencer }: { influencer: Influencer }) {
     .map((c) => ({ value: c.name, label: c.name }))
   const done = CHECKLIST.filter((c) => influencer.onboarding_checklist[c.key]).length
   const address = influencer.address
+  const rateCard = influencer.rate_card
+  const hasRates = !!rateCard && RATE_FIELDS.some(({ key }) => rateCard[key] != null)
 
   return (
     <div className="grid gap-gutter-sm md:grid-cols-2 xl:grid-cols-3">
@@ -306,6 +311,51 @@ export function OverviewTab({ influencer }: { influencer: Influencer }) {
           </address>
         ) : (
           <p className="text-body text-muted-foreground">No address yet. Needed before sending a Welcome Kit.</p>
+        )}
+      </Section>
+
+      <Section
+        title="Rate card"
+        action={
+          canEdit &&
+          !editingRate && (
+            <Button variant="link" size="xs" className="px-1" onClick={() => setEditingRate(true)}>
+              <Pencil />
+              {rateCard ? 'Edit' : 'Add'}
+            </Button>
+          )
+        }
+      >
+        {editingRate ? (
+          <RateCardForm
+            card={rateCard}
+            required={false}
+            submitLabel="Save rate card"
+            onCancel={() => setEditingRate(false)}
+            onSubmit={async (input) => {
+              await save({ rate_card: input })
+              setEditingRate(false)
+              toast.success('Rate card saved')
+            }}
+          />
+        ) : rateCard && (hasRates || rateCard.complimentary) ? (
+          <div className="grid gap-3">
+            <dl className="grid grid-cols-3 gap-3">
+              {RATE_FIELDS.map(({ key, label }) => (
+                <div key={key}>
+                  <dt className="text-small tracking-wider text-muted-foreground uppercase">{label}</dt>
+                  <dd className="text-body font-medium text-on-surface">{formatRupees(rateCard[key])}</dd>
+                </div>
+              ))}
+            </dl>
+            <div>
+              <p className="text-small tracking-wider text-muted-foreground uppercase">Complimentary</p>
+              <p className="text-body text-on-surface">{rateCard.complimentary ?? '—'}</p>
+            </div>
+            <p className="text-small text-muted-foreground">Updated {formatDate(rateCard.updated_at)}</p>
+          </div>
+        ) : (
+          <p className="text-body text-muted-foreground">No rate card yet. Asked when they move to Onboarded.</p>
         )}
       </Section>
 

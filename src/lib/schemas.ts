@@ -3,6 +3,7 @@ import { PROTOTYPE } from '@/lib/mode'
 import { ALL_STAGES, CALL_OUTCOMES, DEFAULT_COUNTRY_CODE, PACKAGE_STATUSES, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@/lib/constants'
 import { parseCompactNumber, parseDateInput, parseDateTimeInput } from '@/lib/format'
 import { normalizeHandle, PLATFORMS } from '@/lib/platforms'
+import { hasRate, MAX_COMPLIMENTARY_LENGTH, MAX_RATE } from '@/lib/rate-card'
 import type { Platform } from '@/types'
 
 // Validation shared by every form and inline edit, so a value accepted in one place is accepted everywhere.
@@ -337,6 +338,50 @@ export type ChangePasswordInput = z.input<typeof changePasswordSchema>
 
 /** An admin sets a member's password (Settings > Team). */
 export const setPasswordSchema = z.object({ password: newPassword('New password') })
+
+// ---------------------------------------------------------------------------
+// Rate card
+
+const rupees = z.number().int('Enter whole rupees').min(0, 'A rate can’t be negative').max(MAX_RATE, 'That rate is too large')
+const complimentaryText = z
+  .string()
+  .trim()
+  .max(MAX_COMPLIMENTARY_LENGTH, `At most ${MAX_COMPLIMENTARY_LENGTH} characters`)
+  .transform((v) => v || null)
+
+/** A rate as typed: "12000", "₹12,000" or empty (null). */
+const rateText = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[₹,\s]/g, ''))
+  .refine((v) => v === '' || /^\d+$/.test(v), 'Enter whole rupees, like 12000')
+  .transform((v) => (v === '' ? null : Number(v)))
+  .pipe(rupees.nullable())
+
+/** The data layer's rate card (PATCH /influencers/:id): numbers or null, each field optional. */
+export const rateCardInputSchema = z.object({
+  per_reel: rupees.nullish().transform((v) => v ?? null),
+  per_post: rupees.nullish().transform((v) => v ?? null),
+  per_story: rupees.nullish().transform((v) => v ?? null),
+  complimentary: complimentaryText.nullish().transform((v) => v ?? null),
+})
+
+/** The rate card form (text inputs). */
+export const rateCardFormSchema = z.object({
+  per_reel: rateText,
+  per_post: rateText,
+  per_story: rateText,
+  complimentary: complimentaryText,
+})
+export type RateCardFormInput = z.input<typeof rateCardFormSchema>
+
+export const RATE_REQUIRED_MESSAGE = 'Enter at least one rate: per reel, per post or per story'
+
+/** The same form, for the Onboarded step: at least one rate is needed. */
+export const rateCardRequiredFormSchema = rateCardFormSchema.refine((v) => hasRate(v), {
+  message: RATE_REQUIRED_MESSAGE,
+  path: ['per_reel'],
+})
 
 // ---------------------------------------------------------------------------
 // Stage override
