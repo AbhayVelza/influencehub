@@ -20,6 +20,7 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { DataAge } from '@/components/common/data-age'
 import { RelativeTime } from '@/components/common/relative-time'
 import { formatCompact, formatDate, formatDateTime, formatRelative } from '@/lib/format'
+import { markImageFailed, usableImageUrl } from '@/lib/image-url'
 import { isSessionChanged, waitForJob } from '@/lib/jobs'
 import { audienceOf, exactMetric, formatMetric, metricValue, PLATFORM_META, SYNC_METHOD_LABEL, totalReach, type MetricDef } from '@/lib/platforms'
 import { cn } from '@/lib/utils'
@@ -88,6 +89,32 @@ function DetailStats({ account }: { account: SocialAccount }) {
   )
 }
 
+/** A recent post's picture; an expired or failed link shows a neutral placeholder (and is not requested again). */
+function PostThumbnail({ url, date }: { url: string | null; date: string }) {
+  const [, setFailed] = useState(false)
+  const src = usableImageUrl(url)
+  if (!src) {
+    return (
+      <span className="flex size-full items-center justify-center p-2 text-center text-small text-muted-foreground">
+        Post from {formatDate(date)}
+      </span>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt={`Post from ${formatDate(date)}`}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => {
+        markImageFailed(src)
+        setFailed(true)
+      }}
+      className="size-full object-cover transition-transform group-hover:scale-105"
+    />
+  )
+}
+
 function RecentPosts({ influencerId, account }: { influencerId: string; account: SocialAccount }) {
   const media = useAccountMedia(influencerId, account.id, true)
   if (media.isPending) {
@@ -112,19 +139,7 @@ function RecentPosts({ influencerId, account }: { influencerId: string; account:
             className="group relative block aspect-square overflow-hidden rounded-xl bg-surface-container-low shadow-sm"
             title={`Posted ${formatDate(post.posted_at)}`}
           >
-            {post.thumbnail ? (
-              <img
-                src={post.thumbnail}
-                alt={`Post from ${formatDate(post.posted_at)}`}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="size-full object-cover transition-transform group-hover:scale-105"
-              />
-            ) : (
-              <span className="flex size-full items-center justify-center p-2 text-center text-small text-muted-foreground">
-                Post from {formatDate(post.posted_at)}
-              </span>
-            )}
+            <PostThumbnail url={post.thumbnail} date={post.posted_at} />
             <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/70 to-transparent px-2 pt-6 pb-1.5 text-small font-medium text-white">
               <span className="inline-flex items-center gap-0.5" title={post.likes === null ? 'Likes hidden' : undefined}>
                 <Heart className="size-3" />
