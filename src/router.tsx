@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppShell, LoginSkeleton } from '@/components/layout/app-shell'
 import { RequireAuth } from '@/components/layout/require-auth'
+import { RouteError } from '@/components/layout/route-error'
 import { RequirePermission } from '@/components/common/require-permission'
 import {
   CallsPage,
@@ -25,6 +26,7 @@ import {
 export const router = createBrowserRouter([
   {
     path: 'login',
+    errorElement: <RouteError />,
     element: (
       <Suspense fallback={<LoginSkeleton />}>
         <LoginPage />
@@ -34,6 +36,7 @@ export const router = createBrowserRouter([
   {
     // Signed-out visits go to /login (server mode; prototype mode always has an acting member).
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppShell />,

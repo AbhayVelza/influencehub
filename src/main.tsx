@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Analytics } from '@vercel/analytics/react'
 import { App } from '@/App'
+import { reloadForNewBuild } from '@/lib/stale-build'
 import { initAuth } from '@/lib/auth'
 import { API_BASE } from '@/lib/env'
 import { PROTOTYPE } from '@/lib/mode'
@@ -22,6 +23,11 @@ if (import.meta.env.DEV && PROTOTYPE) {
     return { status: res.status, body: text ? (JSON.parse(text) as unknown) : null }
   }
 }
+
+// A file of the previous build failed to load after a deploy: reload once to get the new build.
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForNewBuild()) event.preventDefault()
+})
 
 // Restore the session before the first render, so a signed-in user isn't bounced to /login.
 void initAuth().finally(() => {
