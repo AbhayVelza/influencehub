@@ -74,7 +74,7 @@ With `VITE_API_SERVER=true`, InfluenceHub has two parts: **PostgreSQL** for all 
 | `npm start` | Starts an already-built server. |
 | `npm run test:e2e:server` | End-to-end tests per role with sign-in on (`e2e-server/`): builds the server, starts it on port 3101 over a fresh `ih_e2e` schema of the local `DATABASE_URL` (refuses a non-local host; platform keys blanked) and the app on 5196. Test-only accounts are in `e2e-server/accounts.ts`. |
 | `npm run server:supabase` | Same server, but over Supabase (`SUPABASE_DATABASE_URL`) instead of local PostgreSQL. |
-| `npm run db:copy` | Copies all data + files local → Supabase (`-- --from supabase` for Supabase → local). Refuses a target that has data unless `-- --replace`, and either database on the old layout. Stop the server first. |
+| `npm run db:copy` | Copies all data + files local → Supabase (`-- --from supabase` for Supabase → local). Refuses a target that has data unless `-- --replace`, and either database on the old layout. The target keeps its own passwords and sessions; those of members the copy doesn't have are removed. Stop the server first. |
 | `npm run db:migrate -- --env <VAR>` | Moves a database from the old layout to the relational tables (see Migrating below). |
 
 ## Migrating a database from the old layout
@@ -207,11 +207,13 @@ SDLC specification, section 9). Ids are the app's ids (`inf_…`, `call_…`, `u
 | `schema_migrations` | one-time data upgrades done (e.g. `categories_upgraded`) |
 | `jobs` | finished jobs of the last hour (`status`, `result`/`error` jsonb), so a poll finds them after a restart |
 | `csv_uploads` | CSV files uploaded and not yet imported (the latest 5) |
-| `credentials` | `user_id`, `password_hash` (scrypt); never loaded into memory |
-| `sessions` | `token_hash` (SHA-256 of the cookie token), `user_id`, `expires_at` |
+| `credentials` | `user_id` (→ `team_members`, checked at commit), `password_hash` (scrypt); never loaded into memory |
+| `sessions` | `token_hash` (SHA-256 of the cookie token), `user_id` (→ `team_members`, checked at commit), `expires_at` (indexed) |
 
 Deleting an influencer removes its accounts, calls, packages, documents, activity and dismissed pairs (cascade);
-removing an account removes its snapshots and posts. Accounts are saved by upsert (only removed accounts are deleted),
+removing an account removes its snapshots and posts. Integrity rules added later (`rate_updated_by` → `team_members`,
+`stage_before_hold` and `documents.platform` limited to known values, the sign-in keys) are added at start-up and
+checked on every write; if old rows break one, start-up logs a warning instead of failing. Accounts are saved by upsert (only removed accounts are deleted),
 so saving an influencer never touches its history.
 Team members are only soft-deleted, so rows that name them always resolve.
 
