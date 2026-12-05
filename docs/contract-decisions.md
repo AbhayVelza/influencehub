@@ -580,3 +580,12 @@ Sign-in, new members and existing sessions are limited to `ALLOWED_EMAIL_DOMAINS
   `filter-options` follows them. Server-side like every other list filter (`compileFilters` / `sortInfluencers`), so it works at 100,000 creators.
   The Onboarded tabs show Per reel / Per post / Per story columns (₹, a dash when empty, sortable) and the three "up to" filters
   behind Filters (URL keys as above, a chip each) for brand specialists, managers and admins; executives don't get them.
+
+## Expired Meta image links (05/12/2026)
+
+- Meta's CDN picture links (`profile_pic_url`, a recent post's `thumbnail`) are signed; `oe` is a hex unix expiry and an
+  expired link answers 403. The sync (`server/sync-worker.ts`, Sync now) already replaces them on every sync, so the
+  server stores no extra data and has no new job: **expired links are treated as absent on read**, in the UI
+  (`src/lib/image-url.ts`: `usableImageUrl`). Avatars show initials and a recent post its neutral "Post from <date>"
+  tile until the next sync stores a fresh link. A link that fails to load for any other reason is remembered for the
+  session and not requested again (lists remount their images). No image proxy and no image bytes are stored.
