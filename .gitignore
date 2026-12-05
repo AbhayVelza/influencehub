@@ -29,3 +29,6 @@ playwright-report
 # Firebase service account keys (used by npm run seed:admin); never commit them
 service-account*.json
 *firebase-adminsdk*.json
+
+# Local Claude Code files (agents, scratch scripts, screenshots): never commit
+.claude/
