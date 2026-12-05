@@ -303,6 +303,10 @@ describe('lists and dashboard', () => {
     expect(e.team).toBeNull()
     expect(m.team).not.toBeNull()
     expect(a.team).not.toBeNull()
+    // Only the people who work creators: executives and managers, never admins or brand specialists.
+    await addMember('brand_specialist')
+    const roles = new Set(((await as()).team as { role: string }[]).map((r) => r.role))
+    expect([...roles].sort()).toEqual(['executive', 'manager'])
     expect(e.recent_activity).toEqual([])
     expect(m.recent_activity).toEqual([])
     expect(a.recent_activity.length).toBeGreaterThan(0)

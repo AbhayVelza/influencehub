@@ -5,6 +5,7 @@ import { PLATFORMS, primaryAccount, toRef } from '@/lib/platforms'
 import { ONBOARDED_OR_LATER } from '@/lib/stages'
 import type { Activity, CallLog, DashboardSummary, Influencer, Package } from '@/types'
 import { db } from './db'
+import { trackedMembers } from './team-activity'
 
 /** Follower-size bands for the dashboard, smallest first (total followers across platforms). */
 export const FOLLOWER_BANDS: { label: string; min: number }[] = [
@@ -153,9 +154,8 @@ export function dashboardExtras(
       count: calls.filter((c) => c.outcome === outcome && c.created_at >= since30).length,
     })),
     team: showTeam
-      ? db.team
-          .filter((m) => m.is_active && m.role !== 'brand_specialist')
-          .map((m) => ({
+      ? // Executives and managers only, like Team activity: admins oversee and brand specialists don't work creators.
+        trackedMembers().map((m) => ({
             user_id: m.id,
             name: m.name,
             role: m.role,
