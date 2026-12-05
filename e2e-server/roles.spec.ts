@@ -275,3 +275,21 @@ test('only the member who got the upload URL may PUT to it', async () => {
   expect((await other.json()).error.code).toBe('forbidden')
   expect((await exec.put(path, { data: PDF, headers: { 'Content-Type': 'application/pdf' } })).status()).toBeLessThan(300)
 })
+
+test('a removed member’s email can be reused: the new member signs in with the new password', async ({ baseURL }) => {
+  const email = 'reused@e2e.test'
+  const admin = api.admin!
+  const first = await ok(admin, 'post', '/team', { name: 'Removed member', email, role: 'brand_specialist', password: 'old-pass-1234' })
+  await ok(admin, 'patch', `/team/${first.id}`, { is_active: false })
+  const removed = await admin.delete(`${API}/team/${first.id}`)
+  expect(removed.status(), await removed.text()).toBe(204)
+  await ok(admin, 'post', '/team', { name: 'New member', email, role: 'brand_specialist', password: 'new-pass-1234' })
+
+  const ctx = await request.newContext({ baseURL })
+  const wrong = await ctx.post(`${API}/auth/sign-in`, { data: { email, password: 'old-pass-1234' } })
+  expect(wrong.status()).toBe(401)
+  const right = await ctx.post(`${API}/auth/sign-in`, { data: { email, password: 'new-pass-1234' } })
+  expect(right.status(), await right.text()).toBe(200)
+  expect((await right.json()).name).toBe('New member')
+  await ctx.dispose()
+})
