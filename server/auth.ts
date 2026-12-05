@@ -47,8 +47,11 @@ export async function sessionUid(c: Context): Promise<string | undefined> {
 const weak = (password: unknown) =>
   typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH
 const weakPassword = () => apiError(422, 'weak_password', `Use ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters`)
-// Also re-checks the domain, so an existing session of a non-company email stops working.
-const activeMember = (id: string | undefined) => db.team.find((u) => u.id === id && u.is_active && emailDomainAllowed(u.email))
+// Also re-checks the domain, so an existing session of a non-company email stops working, and skips removed members.
+const activeMember = (id: string | undefined) =>
+  db.team.find((u) => u.id === id && !u.deleted_at && u.is_active && emailDomainAllowed(u.email))
+/** The current (not removed) member with this email. A removed member keeps its record, and the email can be reused. */
+const memberByEmail = (email: string) => db.team.find((u) => !u.deleted_at && u.email.toLowerCase() === email)
 
 const lockout = createLockout()
 
@@ -78,7 +81,7 @@ export function authRoutes(inTurn: InTurn, handleApi: HandleApi) {
     if (lockout.isLocked(email, address)) return tooManyAttempts()
     if (password.length > MAX_PASSWORD_LENGTH) return apiError(401, 'invalid_credentials', 'Wrong email or password.')
     if (!emailDomainAllowed(email)) return apiError(403, 'email_domain_not_allowed', `Sign-in is limited to company emails (${allowedEmailDomainsText()}).`)
-    const member = await inTurn(async () => db.team.find((u) => u.email.toLowerCase() === email))
+    const member = await inTurn(async () => memberByEmail(email))
     const stored = member && (await pgStore.passwordHash(member.id))
     if (!(await verifyPassword(password, stored ?? DUMMY_HASH)) || !stored || !member) {
       lockout.fail(email, address)
@@ -177,7 +180,7 @@ export async function ensureFirstAdmin() {
   }
   if (weak(password)) throw new Error(`ADMIN_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters.`)
   const name = process.env.ADMIN_NAME?.trim() || 'Admin'
-  let admin = db.team.find((u) => u.email.toLowerCase() === email)
+  let admin = memberByEmail(email)
   if (!admin) {
     const owner = db.team.find((u) => u.id === OWNER_ID && u.email.endsWith('@influencehub.local'))
     admin = owner ?? { id: nextId('usr'), name, email, role: 'admin', is_active: true, location: null, created_at: nowIso() }
