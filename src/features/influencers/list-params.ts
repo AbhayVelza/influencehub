@@ -18,7 +18,10 @@ export const INSIGHTS_OPTIONS = [
   { value: 'missing', label: 'Missing' },
 ]
 
-const SORT_KEYS: InfluencerSortKey[] = ['name', 'total_reach', 'instagram_followers', 'followers', 'city', 'stage', 'created_at', 'updated_at']
+const SORT_KEYS: InfluencerSortKey[] = ['name', 'total_reach', 'instagram_followers', 'followers', 'per_reel', 'per_post', 'per_story', 'city', 'stage', 'created_at', 'updated_at']
+
+/** "Per reel up to ₹X" and its siblings (Onboarded tabs). */
+export const RATE_MAX_KEYS = ['per_reel_max', 'per_post_max', 'per_story_max'] as const
 
 const ARRAY_KEYS = ['category', 'country', 'state', 'city', 'assigned_to'] as const
 
@@ -57,6 +60,10 @@ export function parseFilters(sp: URLSearchParams): InfluencerFilters {
   const followersMax = toNumber(sp.get('followers_max'))
   if (followersMin !== undefined) filters.followers_min = followersMin
   if (followersMax !== undefined) filters.followers_max = followersMax
+  for (const key of RATE_MAX_KEYS) {
+    const max = toNumber(sp.get(key))
+    if (max !== undefined) filters[key] = max
+  }
   return filters
 }
 

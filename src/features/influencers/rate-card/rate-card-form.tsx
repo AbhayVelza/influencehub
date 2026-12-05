@@ -21,13 +21,11 @@ export interface RateCardFormProps {
   /** Saves the card; rejecting keeps the form open (the form shows the error). */
   onSubmit: (input: RateCardInput) => Promise<unknown>
   onCancel: () => void
-  /** An admin override may skip the step. */
-  onSkip?: () => void
   idPrefix?: string
 }
 
 /** The rate card inputs: per reel, per post, per story (rupees) and what's complimentary with them. */
-export function RateCardForm({ card, required, submitLabel, onSubmit, onCancel, onSkip, idPrefix = 'rate' }: RateCardFormProps) {
+export function RateCardForm({ card, required, submitLabel, onSubmit, onCancel, idPrefix = 'rate' }: RateCardFormProps) {
   const { register, handleSubmit, formState } = useForm<RateCardFormInput, unknown, RateCardInput>({
     resolver: zodResolver(required ? rateCardRequiredFormSchema : rateCardFormSchema),
     defaultValues: {
@@ -88,11 +86,6 @@ export function RateCardForm({ card, required, submitLabel, onSubmit, onCancel, 
         <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={formState.isSubmitting}>
           Cancel
         </Button>
-        {onSkip && (
-          <Button type="button" variant="ghost" size="sm" onClick={onSkip} disabled={formState.isSubmitting}>
-            Skip
-          </Button>
-        )}
         <Button type="submit" size="sm" disabled={formState.isSubmitting}>
           {submitLabel}
         </Button>

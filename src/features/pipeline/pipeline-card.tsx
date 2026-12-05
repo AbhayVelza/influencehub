@@ -94,13 +94,14 @@ export function PipelineCardView({
 }
 
 /** A card that can be dragged with the pointer or picked up with Space. */
-export function DraggablePipelineCard({ card, owner }: { card: PipelineCardData; owner: User | undefined }) {
+export function DraggablePipelineCard({ card, owner, readOnly = false }: { card: PipelineCardData; owner: User | undefined; readOnly?: boolean }) {
   // role=group (not dnd-kit's default button): the card contains a link, and buttons can't nest interactive
   // content. It's named by the influencer's name; dnd-kit adds the drag instructions via aria-describedby.
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: card.id,
     data: { card },
     attributes: { role: 'group' },
+    disabled: readOnly,
   })
   return (
     <div
@@ -109,7 +110,8 @@ export function DraggablePipelineCard({ card, owner }: { card: PipelineCardData;
       {...listeners}
       aria-labelledby={`pipeline-card-${card.id}`}
       className={cn(
-        'cursor-grab rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing',
+        'rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        !readOnly && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-40',
       )}
     >

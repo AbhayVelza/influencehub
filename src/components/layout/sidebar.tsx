@@ -13,6 +13,7 @@ import {
   PhoneCall,
   Settings,
   Users,
+  UsersRound,
 } from 'lucide-react'
 import { useState, useSyncExternalStore, type MouseEvent, type ReactElement } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -194,6 +195,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const poolCount = usePoolCount()
   const canMerge = useCan('influencer:merge')
   const canSeePool = useCan('pool:view')
+  const canSeeTeam = useCan('team:activity')
   const duplicates = useDuplicatePairs()
   const canView = useCan('influencer:view')
   // Brand Specialists get the Dashboard, Influencers (onboarded creators only) and the Onboarded tabs.
@@ -209,6 +211,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       ? [{ to: '/duplicates', label: 'Possible duplicates', icon: Copy, badge: duplicates.data?.total, badgeLabel: 'to review' }]
       : []),
     { to: '/pipeline', label: 'Pipeline', icon: Filter },
+    ...(canSeeTeam ? [{ to: '/team-activity', label: 'Team activity', icon: UsersRound }] : []),
     { to: '/calls', label: 'Calls & Follow-ups', icon: PhoneCall, badge: dueToday?.total, badgeLabel: 'due today' },
     { to: '/packages', label: 'Welcome Kits', icon: Package },
     { to: '/documents', label: 'Documents', icon: Folder },

@@ -68,17 +68,13 @@ Record any new API decision here. Dates and documents: `dates-and-documents.md`.
   `CallLog` with outcome `call_back`, same rules as a call's follow-up (future, `409 time_taken`), completes the
   influencer's open follow-ups, logs `call_logged` with `follow_up_only: true` ("Set a follow-up"); it doesn't tick
   "Called" or move the stage. Used by the address form's optional "Follow up on".
-- Admin override (a move outside the standard transitions). One rule, `overrideBlockReason` / `getOverrideTargets` in
-  `src/lib/stages.ts`, used by the server, the stage menu and the pipeline board. Targets: data_gathered, contacted,
-  onboarded, on_hold, rejected only. None once the creator has **ever** been onboarded: Onboarded / Welcome Kit /
-  Delivered now, or Rejected / On Hold after that (`ever_onboarded`, derived from the stage history on every read and
-  sent on influencers and pipeline cards). None from On Hold while the stage before it is unknown (no record, or not
-  loaded yet). Refusals are `422 invalid_transition` with the rule's own message. An override skips the call and
-  insights requirements, but an override into Onboarded still needs a current agreement (`422 requirement_missing`;
-  the UI uploads the agreement first, then asks for the reason). It needs a `reason`; without one → `422
-  reason_required`. Activity payload: `{from, to, reason, override: true}`. (Decided 18/11/2026.)
-  Bulk `change_stage` and every automatic move (call outcomes, Welcome Kit status) pass `allowOverride: false`:
-  standard moves only, refused with a plain "Can’t move from X to Y".
+- Admin override: **removed (05/12/2026)**. There is no move outside the standard transitions, for anyone: no
+  `reason_required`, no `override: true` in new activity payloads (old entries still read "Override: moved ..."), no
+  `ever_onboarded` on influencers or pipeline cards, no Override menu or amber drop ring. `changeStage` takes standard moves
+  only (`getStandardTransitions`, `src/lib/stages.ts`, which also answers "none" for a role without `stage:change`);
+  automatic moves (call outcomes, Welcome Kit status) and bulk `change_stage` are the same standard moves. The agreement rule
+  for the normal Contacted → Onboarded move is unchanged (`422 requirement_missing`). `StageChangeRequest.reason` is only the
+  optional note asked for On Hold / Rejected.
 - `POST /influencers/bulk` actions: `change_stage` (value = stage), `assign` (value = user id or null; manager/admin),
   `pool_assign` (value = an active user's id, else 422; manager/admin, else 403; assigns only rows that are still
   unassigned, checked per row like a claim, so a teammate's claim is never overwritten: per-row `not_in_pool` "No
@@ -542,8 +538,45 @@ Sign-in, new members and existing sessions are limited to `ALLOWED_EMAIL_DOMAINS
   as is and counts as having no rate. Logged as an `updated` activity with the field `rate_card`.
 - The Onboarded rule: a standard move Contacted → Onboarded also needs `hasRate(rate_card)` (at least one of the three
   rates; 0 counts as given; the complimentary text alone doesn't), otherwise 422 `requirement_missing` ("Add ... a rate card
-  with at least one rate before moving to Onboarded"). Bulk moves follow it (they never override). An admin override into
-  Onboarded needs only the agreement, as before, and may skip the card. Resuming from On Hold or a returned Welcome Kit doesn't ask.
+  with at least one rate before moving to Onboarded"). Bulk moves follow it. Resuming from On Hold or a returned Welcome Kit doesn't ask.
 - UI: `useStageMover` adds the rate card as the last step after the agreement and insights steps ("Step x of y"), prefilled
-  when a card exists. An override into Onboarded always shows the step, with a Skip button, then asks for the reason. The
+  when a card exists. The
   profile's Overview shows the card (₹12,000) with Edit/Add, which may save an empty card.
+
+## Role changes (05/12/2026)
+
+- **Admin is oversight only.** `src/lib/permissions.ts`: admin loses `call:log`, `stage:change`, `stage:reopen` and
+  `package:manage`; it keeps everything else (team, categories, integrations, pool view / configure / assign / reassign,
+  import / export, merge, delete, documents, create / edit influencer, activity feed, dashboards). Enforced on the server, 403
+  `forbidden`: `POST /influencers/{id}/calls`, `POST /influencers/{id}/follow-ups`, `POST /calls/{id}/done`,
+  `POST /influencers/{id}/stage`, `POST /influencers/bulk` with `change_stage`, `POST /packages`, `PATCH /packages/{id}`
+  (a status change moves stages, so the whole Welcome Kit write path is closed). The checks sit in the handlers and in
+  `changeStage` itself, so no other caller can move a stage as an admin. The UI hides what the server refuses: pipeline cards
+  are not draggable (read-only board, `aria-disabled`), the profile's stage is a plain label, no Log call / Create Welcome Kit /
+  Mark done / Edit Welcome Kit / bulk Change stage, no follow-up field on the address form.
+- Nobody has a stage override any more (see Stage transitions above).
+- **Team activity** (`team:activity`: manager and admin; any manager sees every executive and manager, no teams).
+  `GET /team-activity?from=&to=` (yyyy-MM-dd, IST days, both included; both default to today; one date alone = that day;
+  `from` after `to`, an impossible date or more than 366 days → `422 validation_error`) → `{from, to, members}`: every
+  **active executive and manager** (not admins or brand specialists), one `TeamActivityRow` each, sorted by calls then stage
+  moves then name. Over the period: `calls` (calls they logged, with `call_outcomes` split over every outcome; follow-ups set
+  without a call are not calls), `stage_moves` (their `stage_changed` activities, automatic ones included), `onboardings`
+  (moves onto Onboarded, not a returned Welcome Kit going back), `kits_sent` (Welcome Kits whose `sent_at` is in the period,
+  attributed to the creator's owner, as the Dashboard does). As of now: `owned` and `owned_by_stage` (every stage), and
+  `follow_ups_today` / `follow_ups_overdue` (open follow-ups on creators they own, or calls they made on unowned ones).
+  `GET /team-activity/{userId}/recent?from=&to=` → their own entries in the activity log for the period, newest first (30,
+  `ActivityWithInfluencer`); 404 for anyone who is not an active executive or manager. Executives and brand specialists get
+  403. No new collections: computed from creators, calls, activities and Welcome Kits in a few passes (`src/backend/team-activity.ts`),
+  checked at 100,000 creators in `tests/nfr01.perf.test.ts` (under 500 ms).
+- **Brand specialist and contact details.** A brand specialist never receives `phone` or `email`: `GET /influencers` and
+  `GET /influencers/{id}` return copies with both `null` (`forViewer`, `src/backend/domain.ts`), `InfluencerSummary.phone`
+  is `null` for them (`toSummary`), and search (`q`, also in `filter-options`) matches name, handles and city only, so a phone
+  or email can't be probed. Their other reads (dashboard, accounts) carry no creator contact; export, import, merge and every
+  write are refused (403) by the request allowlist in `handlers/index.ts`. The profile shows the rate card first (large:
+  Per reel, Per post, Per story in ₹, then Complimentary), then details, then accounts; other roles' profile is unchanged.
+- **Rates in the Onboarded list.** `sort` takes `per_reel`, `per_post`, `per_story` (the rate card's rate; creators without that
+  rate last in either direction). Filters `per_reel_max`, `per_post_max`, `per_story_max` (whole rupees, "up to ₹X"): the
+  creator must have that rate on file and it must be within X (a missing rate never matches; several filters all apply);
+  `filter-options` follows them. Server-side like every other list filter (`compileFilters` / `sortInfluencers`), so it works at 100,000 creators.
+  The Onboarded tabs show Per reel / Per post / Per story columns (₹, a dash when empty, sortable) and the three "up to" filters
+  behind Filters (URL keys as above, a chip each) for brand specialists, managers and admins; executives don't get them.

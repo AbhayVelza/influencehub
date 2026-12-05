@@ -12,6 +12,7 @@ import { duplicateHandlers } from './duplicates'
 import { influencerHandlers } from './influencers'
 import { packageHandlers } from './packages'
 import { poolHandlers } from './pool'
+import { teamActivityHandlers } from './team-activity'
 import { workspaceHandlers } from './workspace'
 
 /**
@@ -52,6 +53,7 @@ export const handlers = [
   ...callHandlers,
   ...packageHandlers,
   ...documentHandlers,
+  ...teamActivityHandlers,
   ...workspaceHandlers,
   ...asyncHandlers,
 ]

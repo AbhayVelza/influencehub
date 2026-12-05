@@ -6,15 +6,16 @@ Paths under `/api/v1`, answered for the signed-in team member (session cookie; p
 page_size }`. Errors → `{ error: { code, message } }` (`contract-decisions.md`, Acting member & team). Document files:
 `PUT` / `GET /files/<key>` (stored in PostgreSQL).
 - GET /influencers (q, category[], platform[], country[], state[], city[], stage[], assigned_to[], reach_min,
-  reach_max, followers_min, followers_max, agreement=signed|missing, insights=received|missing, sort, page, page_size) · GET /influencers/filter-options (same filters as the list, no sort / paging → options with faceted counts; `contract-decisions.md`, Filter options)
+  reach_max, followers_min, followers_max, per_reel_max, per_post_max, per_story_max, agreement=signed|missing, insights=received|missing, sort (also per_reel, per_post, per_story), page, page_size) · GET /influencers/filter-options (same filters as the list, no sort / paging → options with faceted counts; `contract-decisions.md`, Filter options)
 - POST /influencers · GET/PATCH/DELETE /influencers/{id} (PATCH takes `rate_card: {per_reel?, per_post?, per_story?, complimentary?} | null`: replaces the card, null clears it; `contract-decisions.md`, Rate card) · GET /influencers/check-handle?platform=&handle=
-- POST /influencers/{id}/stage {to, reason} (→ onboarded from contacted: 422 `requirement_missing` without a rate card that has a rate) · POST /influencers/bulk {ids, action, value}
+- POST /influencers/{id}/stage {to, reason?} (→ onboarded from contacted: 422 `requirement_missing` without a rate card that has a rate; standard moves only, no override; 403 for admins) · POST /influencers/bulk {ids, action, value}
 - GET /influencers/{id}/activity · POST /influencers/{id}/accounts · POST /influencers/merge
 - PATCH /accounts/{id} {metrics} · POST /accounts/{id}/sync → {job_id} · POST /accounts/{id}/connect-link
   {send_email?} → {url, expires_at, emailed_to} · GET /accounts/{id}/snapshots · GET /accounts/{id}/media
 - POST /duplicates/check · GET /duplicates · POST /duplicates/{id}/dismiss
-- GET/POST /influencers/{id}/calls · POST /influencers/{id}/follow-ups · GET /calls/follow-ups?bucket=today|overdue|upcoming|history · POST /calls/{id}/done
-- GET/POST/PATCH /packages · GET /pipeline · GET /dashboard/summary
+- GET /influencers/{id}/calls · POST /influencers/{id}/calls · POST /influencers/{id}/follow-ups (the POSTs and POST /calls/{id}/done: 403 for admins) · GET /calls/follow-ups?bucket=today|overdue|upcoming|history · POST /calls/{id}/done
+- GET/POST/PATCH /packages (POST / PATCH: 403 for admins) · GET /pipeline · GET /dashboard/summary
+- GET /team-activity?from=&to= → {from, to, members[]} · GET /team-activity/{userId}/recent?from=&to= (manager, admin; `contract-decisions.md`, Role changes)
 - GET /influencers/{id}/documents · POST /influencers/{id}/documents {key, type, title, ...metadata} ·
   GET /documents (type[], q, uploaded_by[], uploaded_from, uploaded_to, page, page_size) ·
   POST /documents/presign {influencer_id, type, file_name, content_type, size} → {upload_url, key} ·

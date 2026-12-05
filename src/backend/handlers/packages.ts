@@ -1,10 +1,11 @@
 import { http, HttpResponse } from 'msw'
 import { PACKAGE_STATUSES } from '@/lib/constants'
+import { can } from '@/lib/permissions'
 import { dayKey } from '@/lib/format'
 import type { Influencer, Package, PackageCreate, PackageStatus, PackageUpdate, PackageWithInfluencer } from '@/types'
-import { db, findInfluencer, logActivity, nextId, nowIso, toSummary } from '../db'
+import { currentUser, db, findInfluencer, logActivity, nextId, nowIso, toSummary } from '../db'
 import { changeStage, findVisible } from '../domain'
-import { api, apiError, notFound, paginate, readJson } from '../utils'
+import { api, apiError, forbidden, notFound, paginate, readJson } from '../utils'
 
 /** Null when the influencer is gone or not visible to the caller (executives: only their own). */
 function withInfluencer(pkg: Package): PackageWithInfluencer | null {
@@ -19,10 +20,10 @@ function withInfluencer(pkg: Package): PackageWithInfluencer | null {
  */
 function followPackage(inf: Influencer, status: PackageStatus) {
   if (status === 'delivered') {
-    if (inf.stage === 'onboarded') changeStage(inf, 'package_sent', 'Welcome Kit delivered', undefined, { skipRequirements: true, allowOverride: false })
-    if (inf.stage === 'package_sent') changeStage(inf, 'delivered', 'Welcome Kit delivered', undefined, { allowOverride: false })
+    if (inf.stage === 'onboarded') changeStage(inf, 'package_sent', 'Welcome Kit delivered', undefined, { skipRequirements: true })
+    if (inf.stage === 'package_sent') changeStage(inf, 'delivered', 'Welcome Kit delivered', undefined)
   }
-  if (status === 'returned' && inf.stage === 'package_sent') changeStage(inf, 'onboarded', 'Welcome Kit returned', undefined, { allowOverride: false })
+  if (status === 'returned' && inf.stage === 'package_sent') changeStage(inf, 'onboarded', 'Welcome Kit returned', undefined)
 }
 
 function validateItems(items: unknown): string | null {
@@ -32,6 +33,8 @@ function validateItems(items: unknown): string | null {
   }
   return null
 }
+
+const PACKAGE_FORBIDDEN_MESSAGE = 'Admins can’t change Welcome Kits (their status moves stages)'
 
 const EDITABLE: (keyof Package)[] = ['items', 'address', 'courier', 'tracking_number', 'status', 'sent_at', 'delivered_at']
 
@@ -80,6 +83,7 @@ export const packageHandlers = [
   }),
 
   http.post(api('/packages'), async ({ request }) => {
+    if (!can(currentUser().role, 'package:manage')) return forbidden(PACKAGE_FORBIDDEN_MESSAGE)
     const body = await readJson<PackageCreate>(request)
     const inf = findVisible(body.influencer_id)
     if (!inf) return apiError(422, 'validation_error', 'Choose an influencer')
@@ -110,6 +114,7 @@ export const packageHandlers = [
   }),
 
   http.patch(api('/packages/:id'), async ({ params, request }) => {
+    if (!can(currentUser().role, 'package:manage')) return forbidden(PACKAGE_FORBIDDEN_MESSAGE)
     const pkg = db.packages.find((p) => p.id === params.id)
     if (!pkg || !findVisible(pkg.influencer_id)) return notFound('Welcome Kit')
     const body = await readJson<PackageUpdate>(request)

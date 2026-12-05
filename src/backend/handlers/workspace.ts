@@ -26,7 +26,7 @@ import type {
   TeamMemberUpdate,
   User,
 } from '@/types'
-import { currentUser, db, everOnboarded, findInfluencer, nextId, noteChangedOnRead, nowIso, stageEnteredAt, toSummary, type StoredCategory } from '../db'
+import { currentUser, db, findInfluencer, nextId, noteChangedOnRead, nowIso, stageEnteredAt, toSummary, type StoredCategory } from '../db'
 import { primaryAccount, toRef } from '@/lib/platforms'
 import { dashboardExtras, onboardedOnlyExtras, utcIso } from '../dashboard'
 import { connectedPlatforms, queueSync, switchToAutoSync } from '../social'
@@ -363,7 +363,6 @@ export const workspaceHandlers = [
             assigned_to: i.assigned_to,
             stage: i.stage,
             days_in_stage: days,
-            ever_onboarded: everOnboarded(i),
             follow_up_date: followUp,
           }
         })

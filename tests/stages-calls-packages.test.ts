@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseDateTimeInput, withPickedDay } from '@/lib/format'
 import { db } from '@/backend/db'
-import { address, addMember, agreement, api, influencer, insights, logCall, move, onboard, resetWorkspace, saveRateCard, uploadDocument } from './harness'
+import { ADMIN, address, addMember, agreement, api, influencer, insights, logCall, move, onboard, resetWorkspace, saveRateCard, uploadDocument } from './harness'
 
 // Sections 3.2–3.4 of the SDLC spec: stages, calls and follow-ups, Welcome Kits (packages).
 beforeEach(resetWorkspace)
@@ -72,14 +72,16 @@ describe('stages', () => {
     expect((await move(id, 'data_gathered')).status).toBe(200)
   })
 
-  it('FR-STG-06: an admin override needs a reason', async () => {
+  it('FR-STG-06: there is no override: a move outside the standard transitions is refused, for anyone', async () => {
     const id = await influencer('riya')
-    const res = await move(id, 'onboarded')
+    const res = await move(id, 'onboarded', { reason: 'Signed offline' })
     expect(res.status).toBe(422)
-    expect(res.body.error.code).toBe('reason_required')
+    expect(res.body.error.code).toBe('invalid_transition')
+    // The admin has no stage permission at all.
+    expect((await move(id, 'onboarded', { as: ADMIN, reason: 'Signed offline' })).status).toBe(403)
   })
 
-  it('FR-STG-07: no override once ever onboarded, even after leaving', async () => {
+  it('FR-STG-07: once onboarded, only standard moves, even after leaving', async () => {
     const id = await influencer('riya')
     await onboard(id)
     expect((await move(id, 'rejected')).status).toBe(200)
@@ -88,23 +90,24 @@ describe('stages', () => {
     expect(res.body.error.code).toBe('invalid_transition')
   })
 
-  it('FR-STG-08: no override from on_hold when the stage before it is unknown', async () => {
+  it('FR-STG-08: from on_hold with no record of the stage before it, only the standard moves', async () => {
     const id = await influencer('riya')
     db.influencers.find((i) => i.id === id)!.stage = 'on_hold' // e.g. imported on hold: no recorded move onto it
     const res = await move(id, 'contacted', { reason: 'Override' })
     expect(res.status).toBe(422)
   })
 
-  it('FR-STG-09: an override into onboarded still needs a current agreement', async () => {
+  it('FR-STG-09: the agreement rule holds for the normal move into Onboarded', async () => {
     const id = await influencer('riya')
-    const res = await move(id, 'onboarded', { reason: 'Signed offline' })
+    await logCall(id, 'interested')
+    await move(id, 'contacted')
+    const res = await move(id, 'onboarded')
     expect(res.status).toBe(422)
     expect(res.body.error.code).toBe('requirement_missing')
-    await uploadDocument(id, agreement())
-    expect((await move(id, 'onboarded', { reason: 'Signed offline' })).status).toBe(200)
+    expect(res.body.error.message).toMatch(/agreement/)
   })
 
-  it('FR-STG-10: bulk stage changes never override', async () => {
+  it('FR-STG-10: bulk stage changes follow the standard moves', async () => {
     const id = await influencer('riya')
     const res = await api('POST', '/influencers/bulk', { body: { ids: [id], action: 'change_stage', value: 'onboarded' } })
     expect(res.body.succeeded).toEqual([])

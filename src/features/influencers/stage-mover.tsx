@@ -21,12 +21,9 @@ export interface MoveTarget {
 }
 
 export interface MoveOptions {
-  /** Admin move outside the standard transitions: always asks for a reason. */
-  override?: boolean
   /**
    * Whether the target stage's requirement (interested call / tracked package / agreement + insights + a rate card)
-   * is already met. An override into Onboarded always opens its steps (agreement if missing, then the skippable rate
-   * card) and ignores this.
+   * is already met.
    * false opens the required modal straight away; undefined tries the move and opens it only if the API
    * answers `requirement_missing`.
    */
@@ -35,12 +32,11 @@ export interface MoveOptions {
   optimistic?: { apply: () => void; rollback: () => void }
 }
 
-type MoverReasonState = { target: MoveTarget; to: Stage; mode: 'confirm' | 'override' } | null
+type MoverReasonState = { target: MoveTarget; to: Stage } | null
 
 /**
  * The steps into Onboarded: the documents still to upload (the first one is showing), then the rate card; the move
- * follows the last step. `override`: an admin override, which needs only the agreement, may skip the rate card, and
- * then asks for the reason.
+ * follows the last step.
  */
 type OnboardingState = {
   target: MoveTarget
@@ -52,15 +48,14 @@ type OnboardingState = {
   total: number
   open: boolean
   flowId: number
-  mode: 'standard' | 'override'
 }
 
 /** "Step 2 of 3: " while there is more than one step, else nothing (the rate card is always the last step). */
 const stepLabel = (state: OnboardingState) => (state.total > 1 ? `Step ${state.total - state.queue.length} of ${state.total}: ` : '')
 
 /**
- * Stage moves with the same rules everywhere (detail page, pipeline): required modals, confirmations,
- * admin override reasons. Render `dialogs` once in the component that uses it.
+ * Stage moves with the same rules everywhere (detail page, pipeline): required modals, confirmations
+ * (the optional reason for On Hold and Rejected). Render `dialogs` once in the component that uses it.
  */
 export function useStageMover(): {
   requestMove: (target: MoveTarget, to: Stage, options?: MoveOptions) => Promise<void>
@@ -125,7 +120,6 @@ export function useStageMover(): {
           total: queue.length + 1,
           open: true,
           flowId,
-          mode: 'standard',
         })
       } catch (err) {
         if (onboardingFlowIdRef.current !== flowId) return
@@ -147,52 +141,8 @@ export function useStageMover(): {
     }
   }
 
-  /**
-   * Admin override into Onboarded: the signed agreement is the one requirement an override can't skip. Upload it
-   * first when it's missing (fresh record), then show the rate card step (skippable), then ask for the override reason.
-   */
-  const openOverrideOnboarded = async (target: MoveTarget) => {
-    const flowId = ++onboardingFlowIdRef.current
-    try {
-      const influencer = await queryClient.fetchQuery({
-        queryKey: queryKeys.influencer(target.id),
-        queryFn: ({ signal }) => influencersApi.get(target.id, signal),
-        staleTime: 0,
-      })
-      if (onboardingFlowIdRef.current !== flowId) return
-      // Someone moved them meanwhile: follow the current stage instead of the one this screen loaded with.
-      if (influencer.stage !== target.stage) {
-        const now = { ...target, stage: influencer.stage }
-        if (influencer.stage === 'onboarded') return void toast.info(`${target.name} is already Onboarded`)
-        // From Contacted it's a standard move: the normal flow asks for the agreement and an insights summary.
-        if (influencer.stage === 'contacted') return openRequirement(now, 'onboarded')
-        return void toast.error(`${target.name} is now in ${STAGE_META[influencer.stage].label}`, {
-          description: 'Their stage changed while you were working. Pick the move again from the stage menu.',
-        })
-      }
-      const queue: DocumentType[] = influencer.documents?.has_agreement ? [] : ['agreement']
-      setOnboarding({
-        target,
-        uploadTarget: influencer,
-        queue,
-        step: queue.length ? 'documents' : 'rate',
-        total: queue.length + 1,
-        open: true,
-        flowId,
-        mode: 'override',
-      })
-    } catch (err) {
-      if (onboardingFlowIdRef.current !== flowId) return
-      toast.error('Couldn’t open the Onboarded steps', { description: getErrorMessage(err) })
-    }
-  }
-
   const requestMove = async (target: MoveTarget, to: Stage, options: MoveOptions = {}) => {
-    if (options.override) {
-      if (to === 'onboarded') return openOverrideOnboarded(target)
-      return setReasonState({ target, to, mode: 'override' })
-    }
-    if (to === 'on_hold' || to === 'rejected') return setReasonState({ target, to, mode: 'confirm' })
+    if (to === 'on_hold' || to === 'rejected') return setReasonState({ target, to })
     if ((to === 'contacted' || to === 'onboarded' || to === 'package_sent') && options.requirementMet === false) {
       return openRequirement(target, to)
     }
@@ -205,11 +155,10 @@ export function useStageMover(): {
     setOnboarding(null)
   }
 
-  /** Every step is done: ask for the override reason, or finish the move. */
+  /** Every step is done: make the move. */
   const finishOnboarding = async (state: OnboardingState) => {
     if (onboardingFlowIdRef.current !== state.flowId) return
     setOnboarding(null)
-    if (state.mode === 'override') return setReasonState({ target: state.target, to: 'onboarded', mode: 'override' })
     // Still refused (e.g. a document was deleted meanwhile): rebuild the steps from fresh data.
     const result = await move(state.target, 'onboarded')
     if (onboardingFlowIdRef.current !== state.flowId) return
@@ -224,17 +173,12 @@ export function useStageMover(): {
         onCancel={() => setReasonState(null)}
         onSubmit={async (reason) => {
           if (!reasonState) return
-          const { target, to, mode } = reasonState
+          const { target, to } = reasonState
           const result = await move(target, to, reason)
           if (result === 'failed') return
           setReasonState(null)
           if (result !== 'requirement') return
-          // Refused for a missing requirement (e.g. the agreement was deleted meanwhile): say so, never close silently.
-          if (mode === 'override' && to === 'onboarded') {
-            toast.error('Couldn’t move to Onboarded', { description: 'Upload the signed agreement first. Even an override needs it.' })
-            await openOverrideOnboarded(target)
-            return
-          }
+          // Refused for a missing requirement: say so, never close silently.
           toast.error(`Couldn’t move to ${STAGE_META[to].label}`, { description: 'A requirement for this stage is missing.' })
         }}
       />
@@ -250,11 +194,7 @@ export function useStageMover(): {
         <DocumentUploadDialog
           influencer={onboarding.uploadTarget}
           type={onboarding.queue[0]}
-          note={
-            onboarding.mode === 'override'
-              ? `${stepLabel(onboarding)}needed to move to Onboarded, even with an override`
-              : `${stepLabel(onboarding)}Onboarded needs the agreement, an insights summary and a rate card`
-          }
+          note={`${stepLabel(onboarding)}Onboarded needs the agreement, an insights summary and a rate card`}
           open={onboarding.open}
           // A user close (cancel, Esc, outside click) drops the flow. A successful upload doesn't close the dialog:
           // onUploaded below opens the next step.
@@ -274,12 +214,10 @@ export function useStageMover(): {
         <RateCardDialog
           influencer={{ ...onboarding.uploadTarget, name: onboarding.target.name }}
           open={onboarding.open}
-          note={onboarding.mode === 'override' ? `${stepLabel(onboarding)}optional with an override` : `${stepLabel(onboarding)}needed to move to Onboarded`}
+          note={`${stepLabel(onboarding)}needed to move to Onboarded`}
           onOpenChange={(open) => {
             if (!open) dropOnboarding()
           }}
-          // Override: skipping is allowed, so the reason is asked either way (the move happens on submit).
-          onSkip={onboarding.mode === 'override' ? () => finishOnboarding(onboarding) : undefined}
           onSaved={() => void finishOnboarding(onboarding)}
         />
       )}

@@ -200,6 +200,8 @@ export function InfluencerHeader({
   const canExport = useCan('influencer:export')
   const canReassign = useCan('influencer:reassign')
   const canReleaseOwn = useCan('influencer:release')
+  const canLogCall = useCan('call:log')
+  const canManagePackages = useCan('package:manage')
   const remove = useDeleteInfluencer(influencer.id)
   const release = useReleaseInfluencer(influencer.id)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -251,11 +253,13 @@ export function InfluencerHeader({
         />
         <OwnerControl influencer={influencer} onRelease={() => setReleasing(true)} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => onLogCall()}>
-            <PhoneCall />
-            Log call
+          {canLogCall && (
+            <Button variant="outline" onClick={() => onLogCall()}>
+              <PhoneCall />
+              Log call
             </Button>
-            {influencer.stage !== 'rejected' && (
+          )}
+            {canManagePackages && influencer.stage !== 'rejected' && (
               <Button variant="outline" onClick={() => onCreatePackage()}>
                 <Package />
                 Create Welcome Kit

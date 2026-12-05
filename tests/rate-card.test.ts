@@ -117,13 +117,11 @@ describe('moving to Onboarded needs a rate card', () => {
     expect(find(id).stage).toBe('onboarded')
   })
 
-  it('an override into Onboarded may skip it (the agreement is still required)', async () => {
+  it('there is no override that skips it: Data gathered cannot jump to Onboarded', async () => {
     const id = await influencer('riya')
-    expect((await move(id, 'onboarded', { reason: 'Signed offline' })).status).toBe(422)
     await uploadDocument(id, agreement())
-    expect(find(id).rate_card).toBeNull()
-    expect((await move(id, 'onboarded', { reason: 'Signed offline' })).status).toBe(200)
-    expect(find(id).stage).toBe('onboarded')
+    expect((await move(id, 'onboarded', { reason: 'Signed offline' })).status).toBe(422)
+    expect(find(id).stage).toBe('data_gathered')
   })
 
   it('resuming from hold does not ask again', async () => {

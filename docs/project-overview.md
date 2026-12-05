@@ -24,11 +24,11 @@ and no sample data: a new workspace starts with one admin and the default catego
 | Welcome Kit | amber | A package with courier + tracking number |
 | Delivered | green | The package arrived (a **returned** package moves them back to Onboarded) |
 | On Hold | gray | Side stage; resumes to the previous stage |
-| Rejected | red | Side stage; only managers/admins can reopen (→ Data Gathered) |
+| Rejected | red | Side stage; only managers can reopen (→ Data Gathered) |
 
 - **Call outcomes:** call back → follow-up · no answer / wrong number → On Hold · not interested → Rejected · interested → Contacted.
 - Two follow-ups can't be booked for the same minute for the same executive (different executives can schedule calls at the same time for different influencers).
-- **Admins** can override any move, with a required reason.
+- **Admins** oversee only: they see the pipeline and every executive's work, but can't log calls, move stages or change Welcome Kits. Nobody can override a stage move.
 - Stage rules: `src/lib/stages.ts`. UI stage moves go through `useStageMover`. Colours: `STAGE_META`.
 
 ---
@@ -37,13 +37,16 @@ and no sample data: a new workspace starts with one admin and the default catego
 
 | | Executive | Manager | Admin |
 |---|:---:|:---:|:---:|
-| View, add, edit, log calls, packages, standard stage moves | own influencers | all | all |
+| View, add, edit | own influencers | all | all |
+| Log calls, Welcome Kits, standard stage moves | own influencers | all | |
+| Team activity (who is doing what) | | ✓ | ✓ |
 | Unassigned Pool | preview + Claim | full details + Assign | full details + Assign |
 | Release to the pool (reason required) | own | anyone's | anyone's |
 | Upload documents | own | all | all |
 | Delete documents (soft) | | ✓ | ✓ |
-| Reassign, delete, reopen rejected, CSV import/export, review & merge duplicates | | ✓ | ✓ |
-| Stage override, Settings (team, categories, integrations, pool guards) | | | ✓ |
+| Reassign, delete, CSV import/export, review & merge duplicates | | ✓ | ✓ |
+| Reopen rejected | | ✓ | |
+| Settings (team, categories, integrations, pool guards) | | | ✓ |
 
 The server enforces all of this; the UI only hides what a role can't do. Code: `src/lib/permissions.ts` (`useCan`).
 

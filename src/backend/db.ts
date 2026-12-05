@@ -67,7 +67,7 @@ export function attachDocumentSummary(inf: Influencer): Influencer {
   Object.defineProperty(inf, 'toJSON', {
     enumerable: false,
     configurable: true,
-    value: () => ({ ...inf, documents: documentSummary(inf), ever_onboarded: everOnboarded(inf) }),
+    value: () => ({ ...inf, documents: documentSummary(inf) }),
   })
   return inf
 }
@@ -281,7 +281,7 @@ export function toSummary(inf: Influencer): InfluencerSummary {
     name: inf.name,
     primary_account: primary ? toRef(primary) : null,
     profile_pic_url: inf.profile_pic_url,
-    phone: inf.phone,
+    phone: currentUser().role === 'brand_specialist' ? null : inf.phone,
     stage: inf.stage,
     assigned_to: inf.assigned_to,
   }

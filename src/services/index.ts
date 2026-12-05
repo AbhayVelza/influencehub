@@ -10,6 +10,7 @@ export {
   meApi,
   pipelineApi,
   dashboardApi,
+  teamActivityApi,
   teamApi,
   categoriesApi,
   savedViewsApi,

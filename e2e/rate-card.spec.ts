@@ -1,4 +1,4 @@
-import { api, expect, seed, test } from './fixtures'
+import { actNow, api, expect, seed, test } from './fixtures'
 
 // Moving Contacted → Onboarded asks for the rate card as the last step (src/features/influencers/stage-mover.tsx),
 // after the agreement and the insights summary; the profile shows it afterwards.
@@ -12,10 +12,12 @@ test('Contacted → Onboarded: agreement, insights, then the rate card (at least
   const created = await api<{ id: string }>(page, 'POST', '/influencers', {
     name: 'Creator e2e_rate',
     category: categories.body.items[0]!.name,
-    assigned_to: data.ids.admin,
+    assigned_to: data.ids.manager,
     accounts: [{ platform: 'instagram', handle: 'e2e_rate' }],
   })
   const id = created.body.id
+  // Admins oversee only (no calls, no stage moves): the manager does this part.
+  await actNow(page, data.ids.manager)
   // An interested call allows the move to Contacted.
   expect((await api(page, 'POST', `/influencers/${id}/calls`, { outcome: 'interested' })).status).toBe(201)
   expect((await api(page, 'POST', `/influencers/${id}/stage`, { to: 'contacted' })).status).toBe(200)

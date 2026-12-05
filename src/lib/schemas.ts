@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { PROTOTYPE } from '@/lib/mode'
-import { ALL_STAGES, CALL_OUTCOMES, DEFAULT_COUNTRY_CODE, PACKAGE_STATUSES, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@/lib/constants'
+import { CALL_OUTCOMES, DEFAULT_COUNTRY_CODE, PACKAGE_STATUSES, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@/lib/constants'
 import { parseCompactNumber, parseDateInput, parseDateTimeInput } from '@/lib/format'
 import { normalizeHandle, PLATFORMS } from '@/lib/platforms'
 import { hasRate, MAX_COMPLIMENTARY_LENGTH, MAX_RATE } from '@/lib/rate-card'
@@ -381,14 +381,6 @@ export const RATE_REQUIRED_MESSAGE = 'Enter at least one rate: per reel, per pos
 export const rateCardRequiredFormSchema = rateCardFormSchema.refine((v) => hasRate(v), {
   message: RATE_REQUIRED_MESSAGE,
   path: ['per_reel'],
-})
-
-// ---------------------------------------------------------------------------
-// Stage override
-
-export const overrideSchema = z.object({
-  to: z.enum(ALL_STAGES as [string, ...string[]]),
-  reason: z.string().trim().min(3, 'Explain why this override is needed').max(500, 'At most 500 characters'),
 })
 
 // ---------------------------------------------------------------------------

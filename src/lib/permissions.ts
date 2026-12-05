@@ -28,7 +28,6 @@ export type Permission =
   | 'influencer:merge'
   | 'data:import'
   | 'data:export'
-  | 'stage:override'
   | 'team:manage'
   | 'categories:manage'
   | 'integrations:manage'
@@ -36,6 +35,8 @@ export type Permission =
   | 'pool:configure'
   /** The Dashboard's Recent activity feed (admins only). */
   | 'activity:view'
+  /** The Team activity page and its API: what each executive and manager is doing (managers and admins). */
+  | 'team:activity'
 
 /**
  * Brand Specialist: read-only, onboarded creators only (Onboarded, Welcome Kit, Delivered). Sees the Dashboard's
@@ -58,6 +59,7 @@ const EXECUTIVE: Permission[] = [
 
 const MANAGER: Permission[] = [
   ...EXECUTIVE,
+  'team:activity',
   'pool:view',
   'influencer:claim',
   'stage:reopen',
@@ -69,9 +71,14 @@ const MANAGER: Permission[] = [
   'data:export',
 ]
 
+/**
+ * Admin: oversight only. Everything a manager can do except work the pipeline: no calls, no stage moves (reopen
+ * included), no Welcome Kit changes (their status moves stages). The pipeline is visible, read-only.
+ */
+const NOT_FOR_ADMIN: Permission[] = ['call:log', 'stage:change', 'stage:reopen', 'package:manage']
+
 const ADMIN: Permission[] = [
-  ...MANAGER,
-  'stage:override',
+  ...MANAGER.filter((p) => !NOT_FOR_ADMIN.includes(p)),
   'team:manage',
   'categories:manage',
   'integrations:manage',

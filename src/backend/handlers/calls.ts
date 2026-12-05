@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import { dayKey, todayKey } from '@/lib/format'
+import { can } from '@/lib/permissions'
 import type { CallLog, CallLogWithInfluencer, FollowUpBucket } from '@/types'
 import { currentUser, db, findInfluencer, toSummary } from '../db'
-import { findVisible } from '../domain'
-import { api, notFound, paginate } from '../utils'
+import { CALL_FORBIDDEN_MESSAGE, findVisible } from '../domain'
+import { api, forbidden, notFound, paginate } from '../utils'
 
 export function followUpBucket(call: CallLog, today = todayKey()): Exclude<FollowUpBucket, 'history'> | null {
   if (!call.follow_up_date || call.follow_up_done) return null
@@ -44,6 +45,7 @@ export const callHandlers = [
   }),
 
   http.post(api('/calls/:id/done'), async ({ params }) => {
+    if (!can(currentUser().role, 'call:log')) return forbidden(CALL_FORBIDDEN_MESSAGE)
     const call = db.calls.find((c) => c.id === params.id)
     if (!call || !findVisible(call.influencer_id)) return notFound('Call')
     call.follow_up_done = true

@@ -29,6 +29,7 @@ import {
   cleanTags,
   assignedToOtherMessage,
   canSetOwnerOnCreate,
+  CALL_FORBIDDEN_MESSAGE,
   changeStage,
   claimInfluencer,
   compileFilters,
@@ -36,12 +37,15 @@ import {
   deleteInfluencer,
   filterInfluencers,
   findVisible,
+  forViewer,
   handleStatus,
+  hidesContact,
   inPoolMessage,
   normalizeHandle,
   normalizePhone,
   OWNER_CHANGE_MESSAGE,
   releaseInfluencer,
+  STAGE_FORBIDDEN_MESSAGE,
   sortInfluencers,
   visibleInfluencers,
 } from '../domain'
@@ -189,8 +193,10 @@ export const influencerHandlers = [
     const params = new URL(request.url).searchParams
     // Rejected influencers live in the Rejected tab: listed here only when the stage filter asks for them.
     const source = params.has('stage') ? visibleInfluencers() : visibleInfluencers().filter((i) => i.stage !== 'rejected')
-    const list = sortInfluencers(filterInfluencers(params, source), params.get('sort'), params.getAll('platform'))
-    return HttpResponse.json(paginate(list, params))
+    const user = currentUser()
+    const list = sortInfluencers(filterInfluencers(params, source, { limitedSearch: hidesContact(user) }), params.get('sort'), params.getAll('platform'))
+    const page = paginate(list, params)
+    return HttpResponse.json({ ...page, items: page.items.map((i) => forViewer(i, user)) })
   }),
 
   // The Rejected tab: name and Instagram handle only, newest rejection first (the whole list; rows are small).
@@ -204,7 +210,7 @@ export const influencerHandlers = [
   }),
 
   http.get(api('/influencers/filter-options'), async ({ request }) => {
-    return HttpResponse.json(filterOptionsFor(visibleInfluencers(), new URL(request.url).searchParams))
+    return HttpResponse.json(filterOptionsFor(visibleInfluencers(), new URL(request.url).searchParams, { limitedSearch: hidesContact() }))
   }),
 
   http.get(api('/influencers/check-handle'), async ({ request }) => {
@@ -223,13 +229,14 @@ export const influencerHandlers = [
     const notFoundRow = (id: string) => result.failed.push({ id, code: 'not_found', message: 'Influencer not found' })
 
     if (body.action === 'change_stage') {
+      if (!can(user.role, 'stage:change')) return forbidden(STAGE_FORBIDDEN_MESSAGE)
       for (const id of ids) {
         const inf = findVisible(id, user)
         if (!inf) {
           notFoundRow(id)
           continue
         }
-        const res = changeStage(inf, body.value as Influencer['stage'], undefined, user, { allowOverride: false })
+        const res = changeStage(inf, body.value as Influencer['stage'], undefined, user)
         if (res.ok) result.succeeded.push(id)
         else result.failed.push({ id, code: res.code, message: res.message })
       }
@@ -351,7 +358,7 @@ export const influencerHandlers = [
 
   http.get(api('/influencers/:id'), async ({ params }) => {
     const inf = findVisible(String(params.id))
-    return inf ? HttpResponse.json(inf) : notFound('Influencer')
+    return inf ? HttpResponse.json(forViewer(inf)) : notFound('Influencer')
   }),
 
   // Personal data request: everything stored about one influencer, as JSON (admins; erasing is Delete influencer).
@@ -438,6 +445,7 @@ export const influencerHandlers = [
   }),
 
   http.post(api('/influencers/:id/stage'), async ({ params, request }) => {
+    if (!can(currentUser().role, 'stage:change')) return forbidden(STAGE_FORBIDDEN_MESSAGE)
     const inf = findVisible(String(params.id))
     if (!inf) return notFound('Influencer')
     const body = await readJson<StageChangeRequest>(request)
@@ -460,6 +468,7 @@ export const influencerHandlers = [
   }),
 
   http.post(api('/influencers/:id/calls'), async ({ params, request }) => {
+    if (!can(currentUser().role, 'call:log')) return forbidden(CALL_FORBIDDEN_MESSAGE)
     const inf = findVisible(String(params.id))
     if (!inf) return notFound('Influencer')
     const body = await readJson<CallLogCreate>(request)
@@ -494,14 +503,14 @@ export const influencerHandlers = [
     logActivity(inf.id, 'call_logged', { call_id: call.id, outcome: call.outcome })
 
     // Automatic moves from the outcome: not interested → Rejected; no answer / wrong number → On Hold. Standard moves
-    // only (never an override, so never past the "no override once onboarded" rule); the response says whether it
+    // only; the response says whether it
     // happened, so the caller can tell the user instead of claiming a move that didn't take place.
     const autoTo: Stage | null =
       body.outcome === 'not_interested' ? 'rejected' : body.outcome === 'no_answer' || body.outcome === 'wrong_number' ? 'on_hold' : null
     let stage_change: CallLogCreated['stage_change'] = null
     if (autoTo && inf.stage !== autoTo) {
       const reason = `Call outcome: ${CALL_OUTCOME_META[body.outcome].label}`
-      const res = changeStage(inf, autoTo, reason, currentUser(), { allowOverride: false })
+      const res = changeStage(inf, autoTo, reason)
       stage_change = { to: autoTo, moved: res.ok, message: res.ok ? null : res.message }
     }
 
@@ -511,6 +520,7 @@ export const influencerHandlers = [
   // A follow-up without a call (set while adding the address): a `call_back` row with no call made, so it shows in
   // Calls & Follow-ups and the pipeline like any other; it doesn't tick "Called" or change the stage.
   http.post(api('/influencers/:id/follow-ups'), async ({ params, request }) => {
+    if (!can(currentUser().role, 'call:log')) return forbidden(CALL_FORBIDDEN_MESSAGE)
     const inf = findVisible(String(params.id))
     if (!inf) return notFound('Influencer')
     const body = await readJson<FollowUpCreate>(request)

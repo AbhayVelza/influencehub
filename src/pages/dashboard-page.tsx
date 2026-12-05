@@ -112,6 +112,7 @@ function Panel({
 
 function MyFollowUps({ items }: { items: DashboardSummary['my_follow_ups'] }) {
   const markDone = useMarkFollowUpDone()
+  const canLog = useCan('call:log')
   const [logFor, setLogFor] = useState<{ target: LogCallTarget; open: boolean } | null>(null)
   const today = todayKey()
 
@@ -144,29 +145,33 @@ function MyFollowUps({ items }: { items: DashboardSummary['my_follow_ups'] }) {
                   )}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Log call with ${call.influencer.name}`}
-                onClick={() => setLogFor({ target: { id: call.influencer_id, name: call.influencer.name, stage: call.influencer.stage }, open: true })}
-              >
-                <PhoneCall />
-                Log call
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={markDone.isPending}
-                aria-label={`Mark follow-up with ${call.influencer.name} done`}
-                onClick={() =>
-                  markDone.mutate(call.id, {
-                    onSuccess: () => toast.success('Follow-up marked done'),
-                    onError: (err) => toast.error('Couldn’t update the follow-up', { description: getErrorMessage(err) }),
-                  })
-                }
-              >
-                Done
-              </Button>
+              {canLog && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Log call with ${call.influencer.name}`}
+                    onClick={() => setLogFor({ target: { id: call.influencer_id, name: call.influencer.name, stage: call.influencer.stage }, open: true })}
+                  >
+                    <PhoneCall />
+                    Log call
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={markDone.isPending}
+                    aria-label={`Mark follow-up with ${call.influencer.name} done`}
+                    onClick={() =>
+                      markDone.mutate(call.id, {
+                        onSuccess: () => toast.success('Follow-up marked done'),
+                        onError: (err) => toast.error('Couldn’t update the follow-up', { description: getErrorMessage(err) }),
+                      })
+                    }
+                  >
+                    Done
+                  </Button>
+                </>
+              )}
             </li>
           )
         })}

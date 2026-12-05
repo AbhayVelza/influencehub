@@ -28,6 +28,20 @@ export function resetWorkspace() {
 
 export const ADMIN = OWNER_ID
 
+/**
+ * The member who does the pipeline work when a test names nobody: admins oversee only (no calls, stage moves or
+ * Welcome Kit changes), so those requests default to this manager. A test that wants the admin passes `as: ADMIN`.
+ */
+export const WORKER = 'usr_test_worker'
+
+function isPipelineWork(method: string, path: string, body: unknown): boolean {
+  if (method === 'POST' && /^\/influencers\/[^/]+\/(stage|calls|follow-ups)$/.test(path)) return true
+  if (method === 'POST' && /^\/calls\/[^/]+\/done$/.test(path)) return true
+  if (method === 'POST' && path === '/packages') return true
+  if (method === 'PATCH' && /^\/packages\/[^/]+$/.test(path)) return true
+  return method === 'POST' && path === '/influencers/bulk' && (body as { action?: string } | undefined)?.action === 'change_stage'
+}
+
 export interface ApiResult<T = any> {
   status: number
   body: T
@@ -43,7 +57,14 @@ export async function api<T = any>(method: string, path: string, opts: { as?: st
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
   })
   // The API server takes the member from the session cookie (server/auth.ts); here the test names them.
-  setActingUid(resolveActingUid(opts.as ?? ADMIN))
+  let as = opts.as
+  if (as === undefined && isPipelineWork(method, path, opts.body)) {
+    if (!db.team.some((u) => u.id === WORKER)) {
+      db.team.push({ id: WORKER, name: 'Test Worker', email: 'worker@test.local', role: 'manager', is_active: true, location: null, created_at: new Date().toISOString() })
+    }
+    as = WORKER
+  }
+  setActingUid(resolveActingUid(as ?? ADMIN))
   try {
     const response = (await getResponse(handlers, request)) ?? new Response(JSON.stringify({ error: { code: 'not_found' } }), { status: 404 })
     let body: any = null
@@ -106,7 +127,7 @@ export const agreement = (signed_on = '2026-01-10') => ({ type: 'agreement', sig
 export const insights = () => ({ type: 'insights_summary', period_start: '2026-01-01', period_end: '2026-01-31' })
 
 /** Logs a call (and with it any automatic stage move). */
-export const logCall = (id: string, outcome: string, extra: Record<string, unknown> = {}, as = ADMIN) =>
+export const logCall = (id: string, outcome: string, extra: Record<string, unknown> = {}, as?: string) =>
   api('POST', `/influencers/${id}/calls`, { as, body: { outcome, ...extra } })
 
 export const move = (id: string, to: string, opts: { as?: string; reason?: string } = {}) =>

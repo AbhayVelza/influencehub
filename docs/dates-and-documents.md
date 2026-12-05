@@ -38,4 +38,4 @@ Contract decisions for the dd/MM/yyyy date format and for Documents.
   upload(s) in one flow, agreement first then insights summary, "Step 1 of 2", and finishes the move after the last;
   cancelling midway keeps what was uploaded and leaves the stage as it was). Changed 05/11/2026: before, only the
   agreement was required. Resuming from hold and a
-  returned package keep what's on file; an admin override (e.g. data_gathered → onboarded, with a reason) skips it.
+  returned package keep what's on file. There is no override that skips it.

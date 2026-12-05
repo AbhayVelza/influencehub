@@ -28,7 +28,8 @@ import { useTeamMap } from '@/hooks/use-team'
 import { formatNumber } from '@/lib/format'
 import type { Influencer } from '@/types'
 
-const CRM_ONLY_COLUMNS = new Set(['select', 'stage', 'assigned_to', 'docs'])
+// Phone and email are never shown to Brand Specialists (the server strips them too).
+const CRM_ONLY_COLUMNS = new Set(['select', 'stage', 'assigned_to', 'docs', 'phone', 'email'])
 
 export default function InfluencersPage() {
   const list = useInfluencerListParams()
@@ -150,6 +151,7 @@ export default function InfluencersPage() {
             <ListSearch
               value={filters.q}
               onChange={(q) => list.setFilters({ q }, { replace: true })}
+              placeholder={crm ? undefined : 'Search name, handle, city…'}
               className="w-full sm:w-auto sm:max-w-md sm:min-w-64 sm:flex-1"
             />
             <InfluencerFilterBar

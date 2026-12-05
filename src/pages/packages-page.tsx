@@ -27,6 +27,7 @@ import { InfluencerPicker } from '@/features/packages/influencer-picker'
 import { PackageDrawer, type PackageTarget } from '@/features/packages/package-drawer'
 import { PackageStatusConfirm } from '@/features/packages/package-status-confirm'
 import { movedStage, needsStatusConfirm, useUpdatePackage, type StageChangingStatus } from '@/features/packages/queries'
+import { useCan } from '@/hooks/use-me'
 import { copyToClipboard } from '@/lib/clipboard'
 import { COURIERS, PACKAGE_STATUS_META, PACKAGE_STATUSES, STAGE_META } from '@/lib/constants'
 import { formatDate, formatNumber } from '@/lib/format'
@@ -53,6 +54,8 @@ export default function PackagesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const params = readParams(searchParams)
   const updatePackage = useUpdatePackage()
+  // Admins see the list but don't change Welcome Kits (a status change moves the stage).
+  const canManage = useCan('package:manage')
   const [drawer, setDrawer] = useState<{ influencer: PackageTarget; pkg?: PackageWithInfluencer | null; open: boolean } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [confirm, setConfirm] = useState<{ pkg: PackageWithInfluencer; status: StageChangingStatus } | null>(null)
@@ -123,10 +126,12 @@ export default function PackagesPage() {
           )
         }
         actions={
-          <Button onClick={() => setPickerOpen(true)}>
-            <Plus />
-            Create Welcome Kit
-          </Button>
+          canManage ? (
+            <Button onClick={() => setPickerOpen(true)}>
+              <Plus />
+              Create Welcome Kit
+            </Button>
+          ) : undefined
         }
       />
 
@@ -216,8 +221,8 @@ export default function PackagesPage() {
                       <EmptyState
                         icon={PackageIcon}
                         title="No Welcome Kits yet"
-                        description="Create one once an influencer is onboarded."
-                        action={<Button onClick={() => setPickerOpen(true)}>Create Welcome Kit</Button>}
+                        description={canManage ? 'Create one once an influencer is onboarded.' : 'None have been created yet.'}
+                        action={canManage ? <Button onClick={() => setPickerOpen(true)}>Create Welcome Kit</Button> : undefined}
                       />
                     )}
                     </div>
@@ -294,31 +299,33 @@ export default function PackagesPage() {
                       <TableCell className="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{formatDate(pkg.sent_at)}</TableCell>
                       <TableCell className="px-4 py-3 whitespace-nowrap text-on-surface tabular-nums">{formatDate(pkg.delivered_at)}</TableCell>
                       <TableCell className="py-3 pr-space-md text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className="rounded-lg text-muted-foreground hover:bg-surface-container hover:text-primary"
-                              aria-label={`Actions for ${pkg.influencer.name}’s Welcome Kit`}
-                            >
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48 p-1.5">
-                            <DropdownMenuItem onSelect={() => openDrawer(pkg.influencer_id, pkg)} className="rounded-xl px-3 py-2">
-                              <Pencil />
-                              Edit Welcome Kit
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel className="px-3 text-small tracking-wider text-muted-foreground uppercase">Mark as</DropdownMenuLabel>
-                            {PACKAGE_STATUSES.filter((s) => s !== pkg.status && s !== 'preparing').map((s) => (
-                              <DropdownMenuItem key={s} onSelect={() => setStatus(pkg, s)} className="rounded-xl px-3 py-2">
-                                {PACKAGE_STATUS_META[s].label}
+                        {canManage && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="rounded-lg text-muted-foreground hover:bg-surface-container hover:text-primary"
+                                aria-label={`Actions for ${pkg.influencer.name}’s Welcome Kit`}
+                              >
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 p-1.5">
+                              <DropdownMenuItem onSelect={() => openDrawer(pkg.influencer_id, pkg)} className="rounded-xl px-3 py-2">
+                                <Pencil />
+                                Edit Welcome Kit
                               </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuLabel className="px-3 text-small tracking-wider text-muted-foreground uppercase">Mark as</DropdownMenuLabel>
+                              {PACKAGE_STATUSES.filter((s) => s !== pkg.status && s !== 'preparing').map((s) => (
+                                <DropdownMenuItem key={s} onSelect={() => setStatus(pkg, s)} className="rounded-xl px-3 py-2">
+                                  {PACKAGE_STATUS_META[s].label}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   )

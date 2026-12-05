@@ -3,6 +3,7 @@ import { EmptyState, ErrorState } from '@/components/common/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePackages } from '@/features/packages/queries'
+import { useCan } from '@/hooks/use-me'
 import { copyToClipboard } from '@/lib/clipboard'
 import { PACKAGE_STATUS_META } from '@/lib/constants'
 import { formatDate } from '@/lib/format'
@@ -17,8 +18,11 @@ interface PackagesTabProps {
   onEdit: (pkg: Package) => void
 }
 
-export function PackagesTab({ influencerId, onCreate, canCreate, onEdit }: PackagesTabProps) {
+export function PackagesTab({ influencerId, onCreate, canCreate: canCreateHere, onEdit }: PackagesTabProps) {
   const packages = usePackages({ influencer_id: influencerId, page_size: 100 })
+  // Admins see Welcome Kits but don't change them (a status change moves the stage).
+  const canManage = useCan('package:manage')
+  const canCreate = canManage && canCreateHere
 
   if (packages.isPending) {
     return (
@@ -43,9 +47,11 @@ export function PackagesTab({ influencerId, onCreate, canCreate, onEdit }: Packa
           icon={PackageIcon}
           title="No Welcome Kits yet"
           description={
-            canCreate
-              ? 'Create a Welcome Kit once the influencer is onboarded and the address is confirmed.'
-              : 'This influencer was rejected, so no Welcome Kits can be created.'
+            !canManage
+              ? 'No Welcome Kits have been created for this creator.'
+              : canCreateHere
+                ? 'Create a Welcome Kit once the influencer is onboarded and the address is confirmed.'
+                : 'This influencer was rejected, so no Welcome Kits can be created.'
           }
           action={canCreate ? <Button onClick={onCreate}>Create Welcome Kit</Button> : undefined}
         />
@@ -73,10 +79,12 @@ export function PackagesTab({ influencerId, onCreate, canCreate, onEdit }: Packa
                 </span>
                 <p className="font-medium text-primary">{pkg.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => onEdit(pkg)}>
-                <Pencil />
-                Edit
-              </Button>
+              {canManage && (
+                <Button variant="outline" size="sm" onClick={() => onEdit(pkg)}>
+                  <Pencil />
+                  Edit
+                </Button>
+              )}
             </div>
             <dl className="mt-3 grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1.5 rounded-xl bg-surface-container-low/60 p-3 text-small">
               <dt className="text-small tracking-wider text-muted-foreground uppercase">Courier</dt>

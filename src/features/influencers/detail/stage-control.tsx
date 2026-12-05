@@ -1,4 +1,4 @@
-import { ChevronDown, CornerUpLeft, ShieldAlert } from 'lucide-react'
+import { ChevronDown, CornerUpLeft } from 'lucide-react'
 import { StageDot } from '@/components/common/stage-badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -7,14 +7,13 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useMe } from '@/hooks/use-me'
+import { useCan, useMe } from '@/hooks/use-me'
 import { STAGE_META } from '@/lib/constants'
 import { missingOnboardingDocuments } from '@/lib/documents'
 import { hasRate } from '@/lib/rate-card'
-import { getOverrideTargets, getStandardTransitions } from '@/lib/stages'
+import { getStandardTransitions } from '@/lib/stages'
 import { cn } from '@/lib/utils'
 import type { Influencer, Stage } from '@/types'
 import { useStageMover } from '../stage-mover'
@@ -31,17 +30,24 @@ interface StageControlProps {
 export function StageControl({ influencer, previousStage, hasInterestedCall, hasTrackedPackage }: StageControlProps) {
   const { data: me } = useMe()
   const mover = useStageMover()
+  const canMove = useCan('stage:change')
 
   if (!me) return null
   const from = influencer.stage
+  // Admins see the stage but can't change it.
+  if (!canMove) {
+    return (
+      <span className={cn('inline-flex h-9 items-center gap-2 rounded-md px-3 text-body font-medium ring-1 ring-inset', STAGE_META[from].badge)} aria-label={`Stage: ${STAGE_META[from].label}`}>
+        <StageDot stage={from} className="size-2" />
+        {STAGE_META[from].label}
+      </span>
+    )
+  }
   const standard = getStandardTransitions(from, me.role, previousStage)
-  // Up to Onboarded only, and none once the creator is onboarded (src/lib/stages.ts).
-  const overrides = getOverrideTargets(from, me.role, { previousStage, everOnboarded: influencer.ever_onboarded })
 
   // Entering Onboarded from Contacted needs a current agreement, an insights summary and a rate card (resuming from
-  // hold doesn't). An override into Onboarded always opens the mover's steps (agreement if missing, optional rate card).
+  // hold doesn't).
   const needsDocuments = (to: Stage) => to === 'onboarded' && from === 'contacted'
-  const hasAgreement = !!influencer.documents?.has_agreement
   const missingDocuments = missingOnboardingDocuments(influencer.documents)
   const hasDocuments = missingDocuments.length === 0
   const hasRateCard = hasRate(influencer.rate_card)
@@ -91,27 +97,6 @@ export function StageControl({ influencer, previousStage, hasInterestedCall, has
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
-          {overrides.length > 0 && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="flex items-center gap-1.5 text-small text-muted-foreground">
-                  <ShieldAlert className="size-3.5" />
-                  Override (admin)
-                </DropdownMenuLabel>
-                {overrides.map((to) => (
-                  <DropdownMenuItem
-                    key={to}
-                    onSelect={() => mover.requestMove(influencer, to, { override: true })}
-                  >
-                    <StageDot stage={to} />
-                    {STAGE_META[to].label}
-                    {to === 'onboarded' && !hasAgreement && <span className="ml-auto text-small text-muted-foreground">Upload agreement…</span>}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuGroup>
-            </>
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

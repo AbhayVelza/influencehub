@@ -19,6 +19,7 @@ import {
   PoolPage,
   RejectedPage,
   SettingsPage,
+  TeamActivityPage,
 } from '@/pages/lazy'
 
 export const router = createBrowserRouter([
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
           },
           { path: 'pipeline', element: <RequirePermission permission="crm:access"><PipelinePage /></RequirePermission> },
           { path: 'calls', element: <RequirePermission permission="crm:access"><CallsPage /></RequirePermission> },
+          { path: 'team-activity', element: <RequirePermission permission="team:activity"><TeamActivityPage /></RequirePermission> },
           { path: 'packages', element: <RequirePermission permission="crm:access"><PackagesPage /></RequirePermission> },
           { path: 'rejected', element: <RequirePermission permission="crm:access"><RejectedPage /></RequirePermission> },
           { path: 'documents', element: <RequirePermission permission="crm:access"><DocumentsPage /></RequirePermission> },

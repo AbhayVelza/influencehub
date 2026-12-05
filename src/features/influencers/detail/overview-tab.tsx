@@ -65,6 +65,8 @@ function AddressEditor({
   })
   const { register, handleSubmit, setValue, setError, formState } = form
   const setFollowUp = useSetFollowUp(influencerId)
+  // Admins don't log calls, so no follow-up either.
+  const canFollowUp = useCan('call:log')
 
   const onSubmit = handleSubmit(async ({ follow_up, ...values }) => {
     // The follow-up first: a taken time slot keeps the form open without saving half of it.
@@ -96,19 +98,21 @@ function AddressEditor({
           {formState.errors[name] && <p className="text-small text-error">{formState.errors[name]?.message}</p>}
         </div>
       ))}
-      <div className="grid gap-1 sm:col-span-2">
-        <Label htmlFor="addr-follow-up" className="text-small tracking-wider text-muted-foreground uppercase">
-          Follow up on (optional) · IST
-        </Label>
-        <DateTimeInput
-          id="addr-follow-up"
-          aria-invalid={!!formState.errors.follow_up}
-          minDay={todayKey()}
-          onPick={(text) => setValue('follow_up', text, { shouldValidate: true, shouldDirty: true })}
-          {...register('follow_up')}
-        />
-        {formState.errors.follow_up && <p className="text-small text-error">{formState.errors.follow_up.message}</p>}
-      </div>
+      {canFollowUp && (
+        <div className="grid gap-1 sm:col-span-2">
+          <Label htmlFor="addr-follow-up" className="text-small tracking-wider text-muted-foreground uppercase">
+            Follow up on (optional) · IST
+          </Label>
+          <DateTimeInput
+            id="addr-follow-up"
+            aria-invalid={!!formState.errors.follow_up}
+            minDay={todayKey()}
+            onPick={(text) => setValue('follow_up', text, { shouldValidate: true, shouldDirty: true })}
+            {...register('follow_up')}
+          />
+          {formState.errors.follow_up && <p className="text-small text-error">{formState.errors.follow_up.message}</p>}
+        </div>
+      )}
       <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
@@ -222,30 +226,34 @@ export function OverviewTab({ influencer }: { influencer: Influencer }) {
       <Section title="Contact">
         <dl>
           <InlineTextField label="Name" value={influencer.name} schema={fieldSchemas.name} onSave={(name) => save({ name })} disabled={!canEdit} />
-          <InlineTextField
-            label="Phone"
-            inputType="tel"
-            value={influencer.phone}
-            placeholder="Add phone"
-            schema={fieldSchemas.phone}
-            onSave={(phone) => save({ phone })}
-            disabled={!canEdit}
-            render={(v) => (
-              <a href={`tel:${v}`} className="hover:underline">
-                {v}
-              </a>
-            )}
-          />
-          <InlineTextField
-            label="Email"
-            inputType="text"
-            value={influencer.email}
-            placeholder="Add email"
-            schema={fieldSchemas.email}
-            onSave={(email) => save({ email })}
-            disabled={!canEdit}
-            render={(v) => <EmailValue value={v} />}
-          />
+          {crm && (
+            <>
+            <InlineTextField
+              label="Phone"
+              inputType="tel"
+              value={influencer.phone}
+              placeholder="Add phone"
+              schema={fieldSchemas.phone}
+              onSave={(phone) => save({ phone })}
+              disabled={!canEdit}
+              render={(v) => (
+                <a href={`tel:${v}`} className="hover:underline">
+                  {v}
+                </a>
+              )}
+            />
+            <InlineTextField
+              label="Email"
+              inputType="text"
+              value={influencer.email}
+              placeholder="Add email"
+              schema={fieldSchemas.email}
+              onSave={(email) => save({ email })}
+              disabled={!canEdit}
+              render={(v) => <EmailValue value={v} />}
+            />
+            </>
+          )}
           <InlineSelectField
             label="Category"
             value={influencer.category}
@@ -314,50 +322,53 @@ export function OverviewTab({ influencer }: { influencer: Influencer }) {
         )}
       </Section>
 
-      <Section
-        title="Rate card"
-        action={
-          canEdit &&
-          !editingRate && (
-            <Button variant="link" size="xs" className="px-1" onClick={() => setEditingRate(true)}>
-              <Pencil />
-              {rateCard ? 'Edit' : 'Add'}
-            </Button>
-          )
-        }
-      >
-        {editingRate ? (
-          <RateCardForm
-            card={rateCard}
-            required={false}
-            submitLabel="Save rate card"
-            onCancel={() => setEditingRate(false)}
-            onSubmit={async (input) => {
-              await save({ rate_card: input })
-              setEditingRate(false)
-              toast.success('Rate card saved')
-            }}
-          />
-        ) : rateCard && (hasRates || rateCard.complimentary) ? (
-          <div className="grid gap-3">
-            <dl className="grid grid-cols-3 gap-3">
-              {RATE_FIELDS.map(({ key, label }) => (
-                <div key={key}>
-                  <dt className="text-small tracking-wider text-muted-foreground uppercase">{label}</dt>
-                  <dd className="text-body font-medium text-on-surface">{formatRupees(rateCard[key])}</dd>
-                </div>
-              ))}
-            </dl>
-            <div>
-              <p className="text-small tracking-wider text-muted-foreground uppercase">Complimentary</p>
-              <p className="text-body text-on-surface">{rateCard.complimentary ?? '—'}</p>
+      {/* A brand specialist's rate card is the big one at the top of the profile. */}
+      {crm && (
+        <Section
+          title="Rate card"
+          action={
+            canEdit &&
+            !editingRate && (
+              <Button variant="link" size="xs" className="px-1" onClick={() => setEditingRate(true)}>
+                <Pencil />
+                {rateCard ? 'Edit' : 'Add'}
+              </Button>
+            )
+          }
+        >
+          {editingRate ? (
+            <RateCardForm
+              card={rateCard}
+              required={false}
+              submitLabel="Save rate card"
+              onCancel={() => setEditingRate(false)}
+              onSubmit={async (input) => {
+                await save({ rate_card: input })
+                setEditingRate(false)
+                toast.success('Rate card saved')
+              }}
+            />
+          ) : rateCard && (hasRates || rateCard.complimentary) ? (
+            <div className="grid gap-3">
+              <dl className="grid grid-cols-3 gap-3">
+                {RATE_FIELDS.map(({ key, label }) => (
+                  <div key={key}>
+                    <dt className="text-small tracking-wider text-muted-foreground uppercase">{label}</dt>
+                    <dd className="text-body font-medium text-on-surface">{formatRupees(rateCard[key])}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div>
+                <p className="text-small tracking-wider text-muted-foreground uppercase">Complimentary</p>
+                <p className="text-body text-on-surface">{rateCard.complimentary ?? '—'}</p>
+              </div>
+              <p className="text-small text-muted-foreground">Updated {formatDate(rateCard.updated_at)}</p>
             </div>
-            <p className="text-small text-muted-foreground">Updated {formatDate(rateCard.updated_at)}</p>
-          </div>
-        ) : (
-          <p className="text-body text-muted-foreground">No rate card yet. Asked when they move to Onboarded.</p>
-        )}
-      </Section>
+          ) : (
+            <p className="text-body text-muted-foreground">No rate card yet. Asked when they move to Onboarded.</p>
+          )}
+        </Section>
+      )}
 
       {crm && (
       <Section title={`Onboarding checklist · ${done}/${CHECKLIST.length}`}>

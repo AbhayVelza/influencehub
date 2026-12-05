@@ -9,9 +9,9 @@ import { StageBadge } from '@/components/common/stage-badge'
 import { SyncStatusBadge } from '@/components/common/sync-status-badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DataAge } from '@/components/common/data-age'
-import { formatCompact, formatNumber } from '@/lib/format'
+import { formatCompact, formatNumber, formatRupees } from '@/lib/format'
 import { instagramFollowers, primaryAccount, toRef } from '@/lib/platforms'
-import type { Influencer, InfluencerSortKey, User } from '@/types'
+import type { Influencer, InfluencerSortKey, RateCardInput, User } from '@/types'
 
 declare module '@tanstack/react-table' {
   // Generic parameters must match the library's declaration.
@@ -49,6 +49,27 @@ export function categoryPill(category: string) {
     </span>
   )
 }
+
+const RATE_COLUMNS: { key: 'per_reel' | 'per_post' | 'per_story'; label: string }[] = [
+  { key: 'per_reel', label: 'Per reel' },
+  { key: 'per_post', label: 'Per post' },
+  { key: 'per_story', label: 'Per story' },
+]
+
+/** The rate card's rates in ₹ ("—" when not on file), sortable. Shown on the Onboarded tabs (not to executives). */
+export const rateColumns: ColumnDef<Influencer>[] = RATE_COLUMNS.map(({ key, label }) => ({
+  id: key,
+  header: label,
+  meta: { label, sortKey: key, sortDescFirst: true, align: 'right' as const },
+  cell: ({ row }) => {
+    const rate: RateCardInput[typeof key] | undefined = row.original.rate_card?.[key]
+    return rate == null ? (
+      muted
+    ) : (
+      <span className="tabular-nums font-semibold tracking-tight text-on-surface">{formatRupees(rate)}</span>
+    )
+  },
+}))
 
 /** Sum across all accounts; shown on the Onboarded tabs only (not the main Influencers list). */
 export const totalReachColumn: ColumnDef<Influencer> = {

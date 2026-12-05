@@ -108,6 +108,8 @@ export default function CallsPage() {
   // Executives only see follow-ups on influencers they own, so "only mine" would change nothing for them.
   const canSeeTeam = useCan('influencer:reassign')
   const markDone = useMarkFollowUpDone()
+  // Admins read follow-ups but don't log calls or close them.
+  const canLog = useCan('call:log')
   const [logFor, setLogFor] = useState<{ target: LogCallTarget; open: boolean } | null>(null)
 
   const tabParam = searchParams.get('tab') as FollowUpBucket | null
@@ -297,36 +299,38 @@ export default function CallsPage() {
                                 )}
                               </TableCell>
                               <TableCell>
-                                <div className="flex justify-end gap-1.5">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="bg-surface-container-low/60 text-muted-foreground shadow-sm hover:bg-surface-container-high hover:text-primary active:scale-95"
-                                    aria-label="Log call"
-                                    title="Log call"
-                                    onClick={() =>
-                                      setLogFor({
-                                        target: { id: call.influencer_id, name: call.influencer.name, stage: call.influencer.stage },
-                                        open: true,
-                                      })
-                                    }
-                                  >
-                                    <PhoneCall className="size-[18px]" strokeWidth={1.75} />
-                                  </Button>
-                                  {!history && (
+                                {canLog && (
+                                  <div className="flex justify-end gap-1.5">
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="text-outline hover:bg-surface-container-low hover:text-primary active:scale-95"
-                                      aria-label="Mark done"
-                                      title="Mark done"
-                                      disabled={markDone.isPending}
-                                      onClick={() => done(call)}
+                                      className="bg-surface-container-low/60 text-muted-foreground shadow-sm hover:bg-surface-container-high hover:text-primary active:scale-95"
+                                      aria-label="Log call"
+                                      title="Log call"
+                                      onClick={() =>
+                                        setLogFor({
+                                          target: { id: call.influencer_id, name: call.influencer.name, stage: call.influencer.stage },
+                                          open: true,
+                                        })
+                                      }
                                     >
-                                      <CheckCheck className="size-[18px]" strokeWidth={1.75} />
+                                      <PhoneCall className="size-[18px]" strokeWidth={1.75} />
                                     </Button>
-                                  )}
-                                </div>
+                                    {!history && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-outline hover:bg-surface-container-low hover:text-primary active:scale-95"
+                                        aria-label="Mark done"
+                                        title="Mark done"
+                                        disabled={markDone.isPending}
+                                        onClick={() => done(call)}
+                                      >
+                                        <CheckCheck className="size-[18px]" strokeWidth={1.75} />
+                                      </Button>
+                                    )}
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           )

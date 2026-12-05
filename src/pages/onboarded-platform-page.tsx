@@ -23,7 +23,8 @@ import NotFoundPage from './not-found-page'
 
 // Nothing is selectable here; bulk actions stay on the Influencers list.
 const NO_SELECTION = new Set<string>()
-const CRM_ONLY_COLUMNS = new Set(['stage', 'assigned_to', 'docs'])
+// Phone and email are never shown to Brand Specialists (the server strips them too).
+const CRM_ONLY_COLUMNS = new Set(['stage', 'assigned_to', 'docs', 'phone', 'email'])
 const ignoreSelection = () => {}
 
 export default function OnboardedPlatformPage() {
@@ -47,9 +48,11 @@ function OnboardedPlatformList({ platform }: { platform: Platform }) {
   const team = useTeamMap()
   // Brand Specialists don't see where a creator is in the pipeline, who owns them or their documents.
   const crm = useCan('crm:access')
+  // Rates: for brand specialists (who pick creators by price), managers and admins; executives don't need them.
+  const showRates = canReassign || !crm
   const columns = useMemo(
-    () => buildOnboardedColumns(team, platform).filter((c) => crm || !CRM_ONLY_COLUMNS.has(c.id ?? '')),
-    [team, platform, crm],
+    () => buildOnboardedColumns(team, platform, showRates).filter((c) => crm || !CRM_ONLY_COLUMNS.has(c.id ?? '')),
+    [team, platform, crm, showRates],
   )
 
   const rows = useMemo(() => query.data?.items ?? [], [query.data])
@@ -105,12 +108,18 @@ function OnboardedPlatformList({ platform }: { platform: Platform }) {
 
         {/* Search beside the Filters pill; the filter panel (and chips) wrap onto their own lines. */}
         <div className="flex flex-wrap items-center gap-space-sm [&>div:last-child]:contents">
-          <ListSearch value={filters.q} onChange={(q) => list.setFilters({ q }, { replace: true })} className="w-full sm:max-w-md sm:flex-1" />
+          <ListSearch
+            value={filters.q}
+            onChange={(q) => list.setFilters({ q }, { replace: true })}
+            placeholder={crm ? undefined : 'Search name, handle, city…'}
+            className="w-full sm:max-w-md sm:flex-1"
+          />
           <InfluencerFilterBar
             filters={filters}
             onChange={list.setFilters}
             baseFilters={locked}
             showFollowers
+            showRates={showRates}
             hideStage
             hidePlatform
             hideAssigned={!canReassign}

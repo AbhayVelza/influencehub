@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CollapsibleFilters } from '@/components/common/collapsible-filters'
 import { FollowersFilter } from '@/components/common/followers-filter'
 import { MultiSelectFilter } from '@/components/common/multi-select-filter'
+import { RateMaxFilter } from '@/components/common/rate-max-filter'
 import { PlatformMark } from '@/components/common/platform-badge'
 import { StageDot } from '@/components/common/stage-badge'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,8 @@ interface InfluencerFilterBarProps {
   source?: FilterSource
   /** A followers range for the platform's account (the Onboarded tabs), next to Total reach. */
   showFollowers?: boolean
+  /** "Per reel / post / story up to ₹X" (the Onboarded tabs, for roles that see rates). */
+  showRates?: boolean
   /** Filters the page sets itself (the Onboarded tabs' rule): counted, but not shown as choices. */
   baseFilters?: InfluencerFilters
   /** Layout only: classes for the row (e.g. `contents`, to join a page toolbar). */
@@ -51,6 +54,7 @@ export function InfluencerFilterBar({
   source = 'influencers',
   baseFilters,
   showFollowers,
+  showRates,
   className,
   actions,
 }: InfluencerFilterBarProps) {
@@ -200,6 +204,13 @@ export function InfluencerFilterBar({
             max={filters.followers_max}
             onChange={({ min, max }) => onChange({ followers_min: min, followers_max: max })}
           />
+        )}
+        {showRates && (
+          <>
+            <RateMaxFilter label="Per reel up to" max={filters.per_reel_max} onChange={(per_reel_max) => onChange({ per_reel_max })} />
+            <RateMaxFilter label="Per post up to" max={filters.per_post_max} onChange={(per_post_max) => onChange({ per_post_max })} />
+            <RateMaxFilter label="Per story up to" max={filters.per_story_max} onChange={(per_story_max) => onChange({ per_story_max })} />
+          </>
         )}
         <FollowersFilter
           label="Total followers"

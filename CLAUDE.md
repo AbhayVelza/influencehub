@@ -61,7 +61,7 @@ numbers 12.4K / 1.2M; dates dd/MM/yyyy; relative times; toasts; "/" focuses sear
 - Platforms: `src/lib/platforms.ts` (labels, metrics, sync defaults, handle normalising, linked-account parsing,
   total followers, shown as "Total followers"; field `total_reach`); `PlatformMark` / `AccountLabel` in `components/common/platform-badge.tsx`.
 - Stage rules: `src/lib/stages.ts`; stage moves in the UI go through `useStageMover`
-  (`src/features/influencers/stage-mover.tsx`): required modals, confirms, override reasons.
+  (`src/features/influencers/stage-mover.tsx`): required modals, confirms, reasons for On Hold and Rejected.
 - Permissions: `src/lib/permissions.ts` (`useCan`). Stage colours: `STAGE_META` in `src/lib/constants.ts`.
 - Pool: `features/pool` (`usePoolActions` for claim / bulk claim / assign with the right toasts, `PoolPreview`,
   `ReleaseDialog`). Handle conflicts: `features/add-influencer/already-in-crm.tsx` + `conflict.ts`; account rows:

@@ -30,6 +30,13 @@ export async function actAs(page: Page, id: string) {
   await page.evaluate(([key, v]) => localStorage.setItem(key, v), [ACTING_KEY, id] as const)
 }
 
+/** Acts as `id` right away: remembers it and reloads, so the in-browser API and the app both use it. */
+export async function actNow(page: Page, id: string) {
+  await actAs(page, id)
+  await page.goto('/')
+  await page.waitForFunction(() => typeof (window as any).__ihApi === 'function')
+}
+
 /** One member per role, and influencers owned by the executive, the manager, nobody, plus a rejected one. */
 export async function seed(page: Page): Promise<Seed> {
   await page.goto('/')
@@ -57,7 +64,10 @@ export async function seed(page: Page): Promise<Seed> {
   await add('e2e_other', ids.manager)
   await add('e2e_pool', null)
   const rejected = await add('e2e_rejected', ids.executive)
+  // Admins oversee only (no calls, no stage moves): the executive who owns it logs the call.
+  await actNow(page, ids.executive)
   await ok(page, 'POST', `/influencers/${rejected}/calls`, { outcome: 'not_interested' })
+  await actNow(page, ids.admin)
   return { ids, influencers: { mine: 'e2e_mine', other: 'e2e_other', pool: 'e2e_pool', rejected: 'e2e_rejected' } }
 }
 
@@ -80,3 +90,52 @@ export const test = base.extend<{ consoleErrors: string[] }>({
 })
 
 export { expect }
+
+const PDF = '%PDF-1.4 1 0 obj<<>>endobj trailer<<>> %%EOF'
+
+export const ONBOARDED = { handle: 'e2e_onboarded', phone: '+919812345678', email: 'onboarded.creator@example.com' }
+
+/**
+ * An onboarded creator with a phone, an email and a rate card (Per reel 12,000, Per post 8,000): the standard steps,
+ * done as the manager, then back to the admin. Returns the id.
+ */
+export async function onboardedCreator(page: Page, data: Seed): Promise<string> {
+  await actNow(page, data.ids.manager)
+  const categories = await ok<{ items: { name: string }[] }>(page, 'GET', '/categories')
+  const created = await ok<{ id: string }>(page, 'POST', '/influencers', {
+    name: `Creator ${ONBOARDED.handle}`,
+    category: categories.items[0]!.name,
+    assigned_to: data.ids.manager,
+    phone: ONBOARDED.phone,
+    email: ONBOARDED.email,
+    accounts: [{ platform: 'instagram', handle: ONBOARDED.handle }],
+  })
+  const id = created.id
+  await ok(page, 'POST', `/influencers/${id}/calls`, { outcome: 'interested' })
+  await ok(page, 'POST', `/influencers/${id}/stage`, { to: 'contacted' })
+  const docs = [
+    { type: 'agreement', signed_on: '2026-11-20' },
+    { type: 'insights_summary', period_start: '2026-10-01', period_end: '2026-10-31' },
+  ]
+  for (const doc of docs) {
+    const presign = await ok<{ key: string }>(page, 'POST', '/documents/presign', {
+      influencer_id: id,
+      type: doc.type,
+      file_name: `${doc.type}.pdf`,
+      content_type: 'application/pdf',
+      size: PDF.length,
+    })
+    // What the file upload does in prototype mode: keep the file in this browser, so the metadata can be saved.
+    await page.evaluate(async ([key, text]) => {
+      const { saveDocumentFile } = await import('/src/backend/index.ts')
+      await saveDocumentFile(key, new Blob([text], { type: 'application/pdf' }))
+    }, [presign.key, PDF] as const)
+    await ok(page, 'POST', `/influencers/${id}/documents`, { key: presign.key, title: doc.type, ...doc })
+  }
+  await ok(page, 'PATCH', `/influencers/${id}`, {
+    rate_card: { per_reel: 12000, per_post: 8000, per_story: null, complimentary: '1 story free with every reel' },
+  })
+  await ok(page, 'POST', `/influencers/${id}/stage`, { to: 'onboarded' })
+  await actNow(page, data.ids.admin)
+  return id
+}

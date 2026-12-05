@@ -10,10 +10,8 @@ Source of truth: `src/types/index.ts`. Update both together.
   API error messages). Code names, the `package_sent` key, the `/packages` URL and stored data keep "package".
 - **Transitions**: data_gathered → contacted/on_hold/rejected; contacted → onboarded/on_hold/rejected;
   onboarded → package_sent/on_hold/rejected; package_sent → delivered/onboarded (returned);
-  on_hold → previous stage/rejected; rejected → data_gathered (manager/admin only). Admin can override up to Onboarded
-  (targets: data_gathered, contacted, onboarded, on_hold, rejected; never package_sent or delivered), and not at all
-  once a creator has ever been onboarded (also when Rejected or On Hold after that; `ever_onboarded`). An override into
-  Onboarded still needs a current agreement (it may skip the rate card).
+  on_hold → previous stage/rejected; rejected → data_gathered (managers only). There is no override: nobody can move a
+  creator outside these transitions (removed 05/12/2026), and admins can't move stages at all (see Permissions).
   → contacted requires a call log with outcome "interested"; → onboarded (from contacted) requires a current
   agreement, at least one insights summary and a rate card with at least one rate; → package_sent requires a package with courier + tracking number.
 - **CallOutcome**: interested, not_interested, call_back, no_answer, wrong_number
@@ -60,11 +58,16 @@ Source of truth: `src/types/index.ts`. Update both together.
   (null when withheld), permalink, likes (null when hidden), comments, posted_at
 - **Permissions**: executive = view/add/edit/call/package/change stage on **their own** influencers (no Unassigned Pool:
   they can't see or claim from it; what they add is theirs), release their own to it; manager += see everything, the pool, claim, assign/reassign, release anyone's,
-  reopen rejected, delete, import/export, review & merge duplicates; admin += override stages, manage team,
-  categories, integrations, pool guards, export one influencer's personal data (JSON). **Brand Specialist** = read-only, onboarded creators only (Onboarded,
+  reopen rejected, delete, import/export, review & merge duplicates, the **Team activity** page (every executive and manager);
+  admin = oversight only (changed 05/12/2026): everything a manager can do **except** `call:log`, `stage:change`,
+  `stage:reopen` and `package:manage` (no calls, no stage moves, no Welcome Kit changes; the pipeline, calls and Welcome Kits are visible,
+  read-only; the server answers 403), plus manage team, categories, integrations, pool guards, export one influencer's
+  personal data (JSON), and the Dashboard activity feed. Calls and moves an admin made earlier stay as history.
+  The `stage:override` permission is gone. **Brand Specialist** = read-only, onboarded creators only (Onboarded,
   Welcome Kit, Delivered): the Dashboard's onboarded numbers, the Influencers list and the Onboarded tabs (both without
-  Stage, Assigned to, Docs, selection or saved views), and a read-only profile (identity, accounts, contact, location,
-  address, tags, notes). No pool, pipeline, calls, Welcome Kits, documents or activity. Only an admin can give someone
-  this role.
+  Stage, Assigned to, Docs, selection or saved views; with Per reel / Per post / Per story columns), and a read-only
+  profile that opens with the **rate card** (then identity, accounts, location, address, tags, notes). **Never phone or
+  email**: stripped from every response they get and not searchable. No pool, pipeline, calls, Welcome Kits, documents or
+  activity. Only an admin can give someone this role.
   **Documents**: upload = executive (own influencers only), manager, admin; delete (soft) = manager and admin only;
   view follows influencer scoping and is never offered for pool (unassigned) influencers.

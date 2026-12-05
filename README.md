@@ -24,11 +24,11 @@ LinkedIn, Snapchat), each with its own stats.
 | Contacted → Onboarded | Creator agreed; needs a current agreement and an insights summary on file |
 | Onboarded → Welcome Kit | Needs a package with courier and tracking number |
 | Welcome Kit → Delivered | Package arrived (a returned package moves them back to Onboarded) |
-| On Hold / Rejected | Side stages. On Hold resumes to the previous stage; reopening Rejected is manager/admin only |
+| On Hold / Rejected | Side stages. On Hold resumes to the previous stage; reopening Rejected is for managers only |
 
 Call outcomes: no answer / call back create a follow-up, not interested rejects, interested moves to Contacted.
-Admins can override a stage move (with a required reason) up to Onboarded only, never once a creator has been onboarded,
-and an override into Onboarded still needs the signed agreement.
+Admins oversee only: they see the pipeline and the team's work but can't log calls, move stages or change Welcome Kits.
+There is no stage override.
 
 ## Features
 
@@ -118,17 +118,20 @@ The committed `.env` holds empty placeholders only. Put your values in `.env.loc
 
 | | Executive | Manager | Admin |
 | --- | :---: | :---: | :---: |
-| View, add, edit, log calls, packages, standard stage moves | own influencers | all | all |
+| View, add, edit | own influencers | all | all |
+| Log calls, Welcome Kits, standard stage moves | own influencers | all |  |
+| Team activity (who is doing what) |  | ✓ | ✓ |
 | Unassigned Pool | preview, Claim | full details, Assign | full details, Assign |
 | Release to the pool (reason required) | own | anyone's | anyone's |
 | Upload documents | own | all | all |
 | Delete documents (soft) |  | ✓ | ✓ |
-| Reassign, delete, reopen rejected, import / export, review & merge duplicates |  | ✓ | ✓ |
-| Stage override (with reason), Settings (incl. team and pool guards) |  |  | ✓ |
+| Reassign, delete, import / export, review & merge duplicates |  | ✓ | ✓ |
+| Reopen rejected |  | ✓ |  |
+| Settings (incl. team and pool guards) |  |  | ✓ |
 
 **Brand Specialist** (set by an admin): read-only, onboarded creators only. They see the Dashboard's onboarded
 numbers, the Influencers list and Onboarded tabs (onboarded creators only, without the Stage, Assigned to and Docs
-columns) and a read-only profile. They have no pool, pipeline, calls, Welcome Kits, documents or activity.
+columns, plus Per reel / Per post / Per story) and a read-only profile that opens with the rate card (never a phone or email). They have no pool, pipeline, calls, Welcome Kits, documents or activity.
 
 The data layer (`src/backend`) applies these and the UI hides what a role can't do.
 

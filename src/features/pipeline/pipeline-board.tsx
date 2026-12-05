@@ -19,11 +19,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useStageMover } from '@/features/influencers/stage-mover'
-import { useMe } from '@/hooks/use-me'
+import { useCan, useMe } from '@/hooks/use-me'
 import { useTeamMap } from '@/hooks/use-team'
 import { ALL_STAGES, PIPELINE_STAGES, STAGE_META } from '@/lib/constants'
 import { formatNumber } from '@/lib/format'
-import { getOverrideTargets, getStandardTransitions } from '@/lib/stages'
+import { getStandardTransitions } from '@/lib/stages'
 import { cn } from '@/lib/utils'
 import type { InfluencerFilters, PipelineCard, PipelineResponse, Role, Stage, User } from '@/types'
 import { columnKeyboardCoordinates, PIPELINE_KEYBOARD_CODES } from './keyboard'
@@ -41,18 +41,16 @@ function loadCollapsed(): Record<string, boolean> {
 }
 
 /** `pending`: an On Hold card whose previous stage is still being looked up, so the answer isn't known yet. */
-type DropKind = 'standard' | 'override' | 'blocked' | 'current' | 'pending'
+type DropKind = 'standard' | 'blocked' | 'current' | 'pending'
 
 /**
- * Standard moves for the role; admins can also override (rules in `overrideBlockReason`, src/lib/stages.ts).
+ * Standard moves for the role (src/lib/stages.ts); there is no override.
  * `previous`: an On Hold card's previous stage; `undefined` while it's being looked up, `null` when there's none.
  */
 function dropKind(card: PipelineCard, to: Stage, role: Role, previous: Stage | null | undefined): DropKind {
   if (to === card.stage) return 'current'
   if (card.stage === 'on_hold' && previous === undefined && to !== 'rejected') return 'pending'
-  if (getStandardTransitions(card.stage, role, previous).includes(to)) return 'standard'
-  const ctx = { previousStage: previous, everOnboarded: card.ever_onboarded }
-  return getOverrideTargets(card.stage, role, ctx).includes(to) ? 'override' : 'blocked'
+  return getStandardTransitions(card.stage, role, previous).includes(to) ? 'standard' : 'blocked'
 }
 
 // Pointer drops use the column under the pointer; keyboard drops (no pointer) fall back to overlap.
@@ -68,6 +66,7 @@ function Column({
   team,
   drag,
   collapsed,
+  readOnly,
   onToggle,
 }: {
   stage: Stage
@@ -77,20 +76,15 @@ function Column({
   team: Map<string, User>
   drag: DropKind | null
   collapsed: boolean
+  /** Admins see the board but can't move cards. */
+  readOnly: boolean
   onToggle?: () => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage })
   const meta = STAGE_META[stage]
 
-  // Three distinguishable drop states: standard = cyan ring, override = dashed amber ring, blocked = dimmed.
-  const dropStyle =
-    drag === 'standard'
-      ? 'ring-2 ring-on-tertiary-container/45'
-      : drag === 'override'
-        ? 'ring-2 ring-dashed ring-amber-500/60'
-        : drag === 'blocked'
-          ? 'opacity-45'
-          : ''
+  // Two distinguishable drop states: standard = cyan ring, blocked = dimmed.
+  const dropStyle = drag === 'standard' ? 'ring-2 ring-on-tertiary-container/45' : drag === 'blocked' ? 'opacity-45' : ''
   // A soft glow in the stage's own colour around its 10px dot.
   const glow = { boxShadow: `0 0 8px ${meta.hex}66` }
 
@@ -144,7 +138,6 @@ function Column({
         <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', meta.dot)} style={glow} />
         <h2 className="min-w-0 truncate text-h3 font-semibold tracking-tight text-primary">{meta.label}</h2>
         <span className="ml-auto flex items-center gap-1.5">
-          {drag === 'override' && <span className="text-small font-medium text-amber-700 dark:text-amber-400">Override</span>}
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-container-highest px-1 text-small text-muted-foreground tabular-nums">
             {formatNumber(count)}
           </span>
@@ -163,7 +156,7 @@ function Column({
         )}
         {cards.map((card) => (
           <li key={card.id}>
-            <DraggablePipelineCard card={card} owner={card.assigned_to ? team.get(card.assigned_to) : undefined} />
+            <DraggablePipelineCard card={card} owner={card.assigned_to ? team.get(card.assigned_to) : undefined} readOnly={readOnly} />
           </li>
         ))}
         {count > cards.length && (
@@ -179,6 +172,7 @@ function Column({
 export function PipelineBoard({ data, filters }: { data: PipelineResponse; filters: InfluencerFilters }) {
   const { data: me } = useMe()
   const role: Role = me?.role ?? 'executive'
+  const readOnly = !useCan('stage:change')
   const team = useTeamMap()
   const queryClient = useQueryClient()
   const mover = useStageMover()
@@ -254,7 +248,6 @@ export function PipelineBoard({ data, filters }: { data: PipelineResponse; filte
       })
       return
     }
-    if (kind === 'override') return mover.requestMove(card, to, { override: true })
     const direct = to !== 'on_hold' && to !== 'rejected'
     await mover.requestMove(card, to, direct ? { optimistic: moveCardLocally(card, to) } : {})
   }
@@ -275,7 +268,7 @@ export function PipelineBoard({ data, filters }: { data: PipelineResponse; filte
       }
       const kind = dropKind(card, over.id as Stage, role, previous)
       const note =
-        kind === 'blocked' ? ' Not allowed.' : kind === 'override' ? ' Admin override.' : kind === 'pending' ? ' Checking whether this move is allowed.' : ''
+        kind === 'blocked' ? ' Not allowed.' : kind === 'pending' ? ' Checking whether this move is allowed.' : ''
       return `${card.name} is over ${label(over.id)}.${note}`
     },
     onDragEnd: ({ active: a, over }) =>
@@ -310,6 +303,7 @@ export function PipelineBoard({ data, filters }: { data: PipelineResponse; filte
               team={team}
               drag={active ? dropKind(active, stage, role, previous) : null}
               collapsed={side && !!collapsed[stage]}
+              readOnly={readOnly}
               onToggle={side ? () => toggle(stage) : undefined}
             />
           )

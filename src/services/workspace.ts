@@ -1,5 +1,7 @@
 import { http } from '@/services/http'
 import type {
+  ActivityWithInfluencer,
+  TeamActivityResponse,
   Category,
   CategoryCreate,
   CategoryUpdate,
@@ -26,6 +28,12 @@ export const meApi = {
 export const pipelineApi = {
   get: (filters: InfluencerFilters = {}, signal?: AbortSignal) =>
     http.get<PipelineResponse>('/pipeline', { ...filters }, signal),
+}
+
+export const teamActivityApi = {
+  summary: (period: { from: string; to: string }, signal?: AbortSignal) => http.get<TeamActivityResponse>('/team-activity', period, signal),
+  recent: (userId: string, period: { from: string; to: string }, signal?: AbortSignal) =>
+    http.get<Paginated<ActivityWithInfluencer>>(`/team-activity/${userId}/recent`, period, signal),
 }
 
 export const dashboardApi = {

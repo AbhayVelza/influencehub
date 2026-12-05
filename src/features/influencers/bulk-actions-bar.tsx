@@ -47,7 +47,7 @@ interface BulkActionsBarProps {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
- * Standard moves only (bulk can't override). On-hold rows can only be rejected in bulk: returning to the
+ * Standard moves only. On-hold rows can only be rejected in bulk: returning to the
  * previous stage needs each row's history, so that's done one at a time from the detail page.
  */
 function transitionsFor(row: Influencer, role: Role): Stage[] {
@@ -206,33 +206,35 @@ export function BulkActionsBar({ rows, onClear, onSettled }: BulkActionsBarProps
         </Button>
       </span>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={busy}>
-            <ArrowRightLeft className="text-muted-foreground" />
-            Change stage
-            <ChevronDown className="text-outline" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-60">
-          <DropdownMenuLabel className="text-small text-muted-foreground">Move selected to</DropdownMenuLabel>
-          {stageOptions.length === 0 ? (
-            <DropdownMenuItem disabled>No standard moves for this selection</DropdownMenuItem>
-          ) : (
-            stageOptions.map(({ stage, count }) => (
-              <DropdownMenuItem key={stage} onSelect={() => moveTo(stage)}>
-                <StageDot stage={stage} />
-                {STAGE_META[stage].label}
-                {count < rows.length && (
-                  <span className="ml-auto text-small text-muted-foreground tabular-nums">
-                    {count} of {rows.length}
-                  </span>
-                )}
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {can(role, 'stage:change') && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={busy}>
+              <ArrowRightLeft className="text-muted-foreground" />
+              Change stage
+              <ChevronDown className="text-outline" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuLabel className="text-small text-muted-foreground">Move selected to</DropdownMenuLabel>
+            {stageOptions.length === 0 ? (
+              <DropdownMenuItem disabled>No standard moves for this selection</DropdownMenuItem>
+            ) : (
+              stageOptions.map(({ stage, count }) => (
+                <DropdownMenuItem key={stage} onSelect={() => moveTo(stage)}>
+                  <StageDot stage={stage} />
+                  {STAGE_META[stage].label}
+                  {count < rows.length && (
+                    <span className="ml-auto text-small text-muted-foreground tabular-nums">
+                      {count} of {rows.length}
+                    </span>
+                  )}
+                </DropdownMenuItem>
+              ))
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       {can(role, 'influencer:reassign') && (
         <DropdownMenu>

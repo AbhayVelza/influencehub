@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { AccountLabel } from '@/components/common/platform-badge'
 import { DataAge } from '@/components/common/data-age'
 import { SyncStatusBadge } from '@/components/common/sync-status-badge'
-import { buildColumns, totalReachColumn } from '@/features/influencers/columns'
+import { buildColumns, rateColumns, totalReachColumn } from '@/features/influencers/columns'
 import { formatCompact, formatNumber } from '@/lib/format'
 import { audienceOf, PLATFORM_META, toRef } from '@/lib/platforms'
 import type { Influencer, Platform, User } from '@/types'
@@ -13,7 +13,7 @@ const muted = <span className="text-muted-foreground">—</span>
 /** The primary account gives way to this platform's account. Stage stays: Onboarded, Welcome Kit or Delivered. */
 const DROPPED = new Set(['select', 'handle', 'platforms', 'instagram_followers', 'sync', 'last_synced_at'])
 
-export function buildOnboardedColumns(team: Map<string, User>, platform: Platform): ColumnDef<Influencer>[] {
+export function buildOnboardedColumns(team: Map<string, User>, platform: Platform, showRates = false): ColumnDef<Influencer>[] {
   const meta = PLATFORM_META[platform]
   const base = buildColumns(team).filter((c) => !DROPPED.has(c.id ?? ''))
   const platformColumns: ColumnDef<Influencer>[] = [
@@ -43,6 +43,7 @@ export function buildOnboardedColumns(team: Map<string, User>, platform: Platfor
       },
     },
     totalReachColumn,
+    ...(showRates ? rateColumns : []),
   ]
   const syncColumns: ColumnDef<Influencer>[] = [
     {

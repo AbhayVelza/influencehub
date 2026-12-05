@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { useTeamMap } from '@/hooks/use-team'
 import { STAGE_META } from '@/lib/constants'
 import { PLATFORM_META } from '@/lib/platforms'
-import { formatFollowerRange } from '@/lib/format'
+import { formatFollowerRange, formatRupees } from '@/lib/format'
 import type { InfluencerFilters } from '@/types'
 import type { FilterChange } from './filter-bar'
 import { AGREEMENT_OPTIONS, INSIGHTS_OPTIONS } from './list-params'
@@ -68,6 +68,15 @@ export function ActiveFilters({ filters, onChange, onClear }: ActiveFiltersProps
       label: `Followers ${formatFollowerRange({ min: filters.followers_min, max: filters.followers_max })}`,
       remove: () => onChange({ followers_min: undefined, followers_max: undefined }),
     })
+  }
+
+  for (const [key, label] of [
+    ['per_reel_max', 'Per reel'],
+    ['per_post_max', 'Per post'],
+    ['per_story_max', 'Per story'],
+  ] as const) {
+    const max = filters[key]
+    if (max != null) chips.push({ key, label: `${label} up to ${formatRupees(max)}`, remove: () => onChange({ [key]: undefined }) })
   }
 
   if (filters.reach_min != null || filters.reach_max != null) {

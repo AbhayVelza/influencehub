@@ -13,12 +13,10 @@ export interface RateCardDialogProps {
   onSaved: () => void
   /** Shown after the creator's name, e.g. "Step 3 of 3 · …". */
   note?: string
-  /** Admin override into Onboarded: the step can be skipped. */
-  onSkip?: () => void
 }
 
 /** The Onboarded step that asks for the rate card: prefilled when they have one, so it is a quick confirm. */
-export function RateCardDialog({ influencer, open, onOpenChange, onSaved, note, onSkip }: RateCardDialogProps) {
+export function RateCardDialog({ influencer, open, onOpenChange, onSaved, note }: RateCardDialogProps) {
   const update = useUpdateInfluencer(influencer.id)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -33,10 +31,9 @@ export function RateCardDialog({ influencer, open, onOpenChange, onSaved, note, 
         <RateCardForm
           idPrefix="step-rate"
           card={influencer.rate_card}
-          required={!onSkip}
+          required
           submitLabel="Save rate card"
           onCancel={() => onOpenChange(false)}
-          onSkip={onSkip}
           onSubmit={async (input) => {
             await update.mutateAsync({ rate_card: input })
             toast.success('Rate card saved')

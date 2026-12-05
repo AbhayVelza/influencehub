@@ -7,7 +7,7 @@ import { ADMIN, addMember, api, resetWorkspace } from './harness'
 // which sums everything an admin sees, under 500 ms. Timed in Node without PostgreSQL: reads never save
 // (server/main.ts), so this is what the API server spends on them.
 const N = Number(process.env.PERF_N ?? 100_000)
-const limitFor = (path: string) => (path.startsWith('/dashboard') ? 500 : 300)
+const limitFor = (path: string) => (path.startsWith('/dashboard') || path.startsWith('/team-activity') ? 500 : 300)
 const STAGES: Stage[] = ['data_gathered', 'contacted', 'onboarded', 'package_sent', 'delivered', 'on_hold', 'rejected']
 const CITIES = ['Mumbai', 'Delhi', 'Pune', 'Jaipur', 'Kochi', 'Indore', 'Surat', 'Patna']
 
@@ -53,6 +53,7 @@ export async function seed(n: number): Promise<string> {
         notes: null,
         onboarding_checklist: { called: false, agreement_signed: false, insights_received: false, address_collected: false, ig_connected: false },
         documents: null, created_at: created, updated_at: created,
+        rate_card: stage === 'onboarded' ? { per_reel: (i * 37) % 90_000, per_post: (i * 17) % 40_000, per_story: null, complimentary: null, updated_at: created, updated_by: ADMIN } : null,
       } as Influencer
       refreshDerived(inf)
       influencers.push(attachDocumentSummary(inf))
@@ -65,6 +66,14 @@ export async function seed(n: number): Promise<string> {
     }
     db.influencers = influencers
     db.activities = activities
+    // Calls by the executive on a fifth of the creators, so Team activity has calls and follow-ups to count.
+    db.calls = influencers
+      .filter((_, i) => i % 5 === 0)
+      .map((inf, i) => ({
+        id: `call_perf${i}`, influencer_id: inf.id, called_by: exec, outcome: 'call_back' as const, notes: null,
+        follow_up_date: i % 7 === 0 ? new Date(now + (i % 3 - 1) * 86_400_000).toISOString() : null,
+        follow_up_done: false, created_at: new Date(now - i * 30_000).toISOString(),
+      }))
     // Long enough that nothing is released while the check runs, so every request sees the same data.
     db.poolSettings.auto_release_days = 3650
     return exec
@@ -86,6 +95,8 @@ describe(`NFR-01 at ${N.toLocaleString()} influencers`, () => {
     '/pool?page=1&page_size=25',
     '/pool/filter-options',
     '/pipeline',
+    '/influencers?page=1&page_size=25&stage=onboarded&stage=package_sent&stage=delivered&sort=-per_reel',
+    '/influencers?page=1&page_size=25&stage=onboarded&per_reel_max=30000&per_post_max=20000&sort=per_post',
     '/dashboard/summary',
   ]
   for (const path of paths) {
@@ -93,6 +104,14 @@ describe(`NFR-01 at ${N.toLocaleString()} influencers`, () => {
     // Executives have no pool (403).
     if (!path.startsWith('/pool')) it(`${path} (executive)`, async () => expect(await timed(path, exec)).toBeLessThan(limitFor(path)))
   }
+  // Managers and admins only (executives get 403): every member's counts over a month, and one member's recent list.
+  it('/team-activity (admin, a month)', async () => {
+    const from = new Date(Date.now() - 30 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    expect(await timed(`/team-activity?from=${from}`)).toBeLessThan(limitFor('/team-activity'))
+  })
+  it('/team-activity/:id/recent (admin)', async () => {
+    expect(await timed(`/team-activity/${exec}/recent`)).toBeLessThan(limitFor('/team-activity'))
+  })
   // Managers and admins only. It used to compare every creator with every other (~2.9 s at 884 on production).
   it('/duplicates?page=1&page_size=25 (admin)', async () => {
     expect(await timed('/duplicates?page=1&page_size=25')).toBeLessThan(limitFor('/duplicates'))

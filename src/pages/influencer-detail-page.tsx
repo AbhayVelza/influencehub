@@ -21,6 +21,7 @@ import { SocialAccountsPanel } from '@/features/influencers/detail/social-accoun
 import { OverviewTab } from '@/features/influencers/detail/overview-tab'
 import { PackagesTab } from '@/features/influencers/detail/packages-tab'
 import { listReturnPath } from '@/features/influencers/list-params'
+import { RateCardHero } from '@/features/influencers/detail/rate-card-hero'
 import { PackageDrawer } from '@/features/packages/package-drawer'
 import { usePackages } from '@/features/packages/queries'
 import { useCan } from '@/hooks/use-me'
@@ -53,8 +54,9 @@ export default function InfluencerDetailPage() {
 }
 
 /**
- * A Brand Specialist's view of an onboarded creator: identity, social accounts and contact details, read-only. No
- * stage, owner, calls, Welcome Kits, documents or activity (the server refuses those requests too).
+ * A Brand Specialist's view of an onboarded creator, read-only: the rate card first, then their details and social
+ * accounts. No phone or email, stage, owner, calls, Welcome Kits, documents or activity (the server strips or refuses
+ * those too).
  */
 function ReadOnlyProfile() {
   const { id = '' } = useParams()
@@ -84,8 +86,10 @@ function ReadOnlyProfile() {
       <header className="space-y-4">
         <InfluencerIdentity influencer={data} backTo={listReturnPath()} backLabel="Influencers" />
       </header>
-      <SocialAccountsPanel influencer={data} />
+      {/* Rate card first (what they charge), then who they are, then their accounts and followers. */}
+      <RateCardHero rateCard={data.rate_card} />
       <OverviewTab influencer={data} />
+      <SocialAccountsPanel influencer={data} />
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { can } from '@/lib/permissions'
 import { audienceOf, instagramFollowers, normalizeHandle, PLATFORM_META, PLATFORMS, primaryAccount, toRef } from '@/lib/platforms'
 import { hasRate } from '@/lib/rate-card'
 import { fieldSchemas, normalizeEmailField, normalizePhone } from '@/lib/schemas'
-import { getAllowedTransitions, isOverride, ONBOARDED_OR_LATER, overrideBlockReason, STAGE_TRANSITIONS } from '@/lib/stages'
+import { getStandardTransitions, ONBOARDED_OR_LATER, STAGE_TRANSITIONS } from '@/lib/stages'
 import type {
   Activity,
   AccountCreate,
@@ -27,7 +27,6 @@ import {
   logActivity,
   nextId,
   nowIso,
-  everOnboarded,
   previousStageOf,
   refreshDerived,
   toSummary,
@@ -57,6 +56,9 @@ export type FilterKey =
   | 'followers'
   | 'agreement'
   | 'insights'
+  | 'rates'
+
+const RATE_KEYS = ['per_reel', 'per_post', 'per_story'] as const
 
 /**
  * Compiles the filter params into one function that returns the filters a row fails (none = it matches).
@@ -80,6 +82,11 @@ export function compileFilters(params: URLSearchParams, { limitedSearch = false 
   const followersMax = params.get('followers_max')
   const agreement = params.get('agreement')
   const insights = params.get('insights')
+  // "Per reel up to ₹X": the creator has that rate on file and it is within X (an unknown rate never matches).
+  const rateMax = RATE_KEYS.flatMap((key) => {
+    const raw = params.get(`${key}_max`)
+    return raw !== null && raw.trim() !== '' && Number.isFinite(Number(raw)) ? [[key, Number(raw)] as const] : []
+  })
   // Worked out once per request, not per influencer (NFR-01: 100,000 influencers).
   const active = Object.entries(sets)
     .filter(([, values]) => values.length)
@@ -108,6 +115,7 @@ export function compileFilters(params: URLSearchParams, { limitedSearch = false 
       })
       if (!inRange) failed.push('followers')
     }
+    if (rateMax.length && !rateMax.every(([key, max]) => inf.rate_card?.[key] != null && inf.rate_card[key]! <= max)) failed.push('rates')
     if (summaryOf) {
       // Unassigned influencers have no documents to judge: they match neither "signed" nor "missing".
       const docs = summaryOf(inf)
@@ -119,7 +127,7 @@ export function compileFilters(params: URLSearchParams, { limitedSearch = false 
 }
 
 /** The query parameters compileFilters reads: with none of them, nothing is filtered out. */
-const FILTER_PARAMS = ['q', 'category', 'country', 'state', 'city', 'stage', 'assigned_to', 'platform', 'reach_min', 'reach_max', 'followers_min', 'followers_max', 'agreement', 'insights']
+const FILTER_PARAMS = ['q', 'category', 'country', 'state', 'city', 'stage', 'assigned_to', 'platform', 'reach_min', 'reach_max', 'followers_min', 'followers_max', 'agreement', 'insights', 'per_reel_max', 'per_post_max', 'per_story_max']
 
 export function filterInfluencers(
   params: URLSearchParams,
@@ -144,6 +152,7 @@ export function sortInfluencers(list: Influencer[], sort: string | null, platfor
       return known.length ? Math.max(...known) : null
     }
     if (key === 'instagram_followers') return instagramFollowers(inf)
+    if (key === 'per_reel' || key === 'per_post' || key === 'per_story') return inf.rate_card?.[key] ?? null
     const v = inf[key as keyof Influencer]
     return typeof v === 'number' || typeof v === 'string' ? v : null
   }
@@ -271,6 +280,17 @@ export const OWNER_CHANGE_MESSAGE = 'Only managers and admins assign influencers
 export function canSee(user: User, inf: Influencer): boolean {
   if (user.role === 'brand_specialist') return ONBOARDED_OR_LATER.includes(inf.stage)
   return user.role !== 'executive' || inf.assigned_to === user.id
+}
+
+/** Brand specialists never get a creator's phone or email: stripped from every response, and not searchable. */
+export const hidesContact = (user: User = currentUser()) => user.role === 'brand_specialist'
+
+/** The influencer as this user may receive it (a copy without phone and email for a brand specialist). */
+export function forViewer(inf: Influencer, user: User = currentUser()): Influencer {
+  if (!hidesContact(user)) return inf
+  // The stored object serialises its derived fields through toJSON; keep them in the copy.
+  const plain = (inf as { toJSON?: () => Influencer }).toJSON?.() ?? { ...inf }
+  return { ...plain, phone: null, email: null }
 }
 
 export const visibleInfluencers = (user: User = currentUser()) => db.influencers.filter((i) => canSee(user, i))
@@ -466,51 +486,40 @@ export function deleteInfluencer(id: string): boolean {
 // ---------------------------------------------------------------------------
 // Stage changes
 
+export const CALL_FORBIDDEN_MESSAGE = 'Admins oversee the team and don’t log calls'
+
+export const STAGE_FORBIDDEN_MESSAGE = 'Your role can’t move stages (admins see the pipeline read-only)'
+
 export type StageResult = { ok: true; influencer: Influencer } | { ok: false; status: number; code: string; message: string }
 
 /**
  * `skipRequirements`: the caller has already proven the target stage's requirement some other way (a delivered
  * package moving an Onboarded creator through Welcome Kit). The transition rules still apply.
- * `allowOverride: false`: standard moves only, even for an admin (bulk changes and automatic moves, which carry no
- * override reason), so a refusal is reported as a plain "can't move" rather than an override rule.
+ * Only the standard transitions exist (no override), and only for roles with `stage:change`: admins and brand
+ * specialists are refused with 403.
  */
 export function changeStage(
   inf: Influencer,
   to: Stage,
   reason: string | undefined,
   user: User = currentUser(),
-  { skipRequirements = false, allowOverride = true }: { skipRequirements?: boolean; allowOverride?: boolean } = {},
+  { skipRequirements = false }: { skipRequirements?: boolean } = {},
 ): StageResult {
+  if (!can(user.role, 'stage:change')) return { ok: false, status: 403, code: 'forbidden', message: STAGE_FORBIDDEN_MESSAGE }
   if (!STAGE_ORDER.includes(to)) return { ok: false, status: 422, code: 'validation_error', message: 'Unknown stage' }
   if (inf.stage === to) return { ok: false, status: 422, code: 'invalid_transition', message: 'Already in this stage' }
 
   const previous = inf.stage === 'on_hold' ? previousStageOf(inf.id) : null
-  const ctx = { previousStage: previous, everOnboarded: everOnboarded(inf) }
-  if (!getAllowedTransitions(inf.stage, user.role, ctx, allowOverride).includes(to)) {
+  if (!getStandardTransitions(inf.stage, user.role, previous).includes(to)) {
     // Only an actual reopen (Rejected → Data Gathered) is a matter of role; any other move out of Rejected is just not a move.
     if (inf.stage === 'rejected' && STAGE_TRANSITIONS.rejected.includes(to) && !can(user.role, 'stage:reopen')) {
-      return { ok: false, status: 403, code: 'forbidden', message: 'Only managers and admins can reopen rejected influencers' }
+      return { ok: false, status: 403, code: 'forbidden', message: 'Only managers can reopen rejected influencers' }
     }
-    // The override rule's own reason (src/lib/stages.ts), only where an override was on the table.
-    const blocked = allowOverride && user.role === 'admin' ? overrideBlockReason(inf.stage, to, user.role, ctx) : null
     const label = (s: Stage) => STAGE_META[s].label
-    return { ok: false, status: 422, code: 'invalid_transition', message: blocked ?? `Can’t move from ${label(inf.stage)} to ${label(to)}` }
+    return { ok: false, status: 422, code: 'invalid_transition', message: `Can’t move from ${label(inf.stage)} to ${label(to)}` }
   }
 
-  const override = isOverride(inf.stage, to, user.role, previous)
-  if (override && !reason) {
-    return { ok: false, status: 422, code: 'reason_required', message: 'A reason is required to override the stage rules' }
-  }
-  // Agreements are the onboarding requirement that even an override can't skip.
-  if (override && to === 'onboarded' && !hasCurrentAgreement(inf.id)) {
-    return {
-      ok: false,
-      status: 422,
-      code: 'requirement_missing',
-      message: 'Upload the signed agreement before moving to Onboarded',
-    }
-  }
-  if (!override && !skipRequirements) {
+  if (!skipRequirements) {
     if (to === 'contacted' && !db.calls.some((c) => c.influencer_id === inf.id && c.outcome === 'interested')) {
       return {
         ok: false,
@@ -554,7 +563,6 @@ export function changeStage(
   inf.updated_at = nowIso()
   const payload: Record<string, unknown> = { from, to }
   if (reason) payload.reason = reason
-  if (override) payload.override = true
   logActivity(inf.id, 'stage_changed', payload, user.id)
   return { ok: true, influencer: inf }
 }

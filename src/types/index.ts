@@ -157,11 +157,6 @@ export interface Influencer {
   documents: DocumentSummary | null
   /** What they charge, asked when they move to Onboarded; null until given. */
   rate_card: RateCard | null
-  /**
-   * Derived on every read (never stored): has been Onboarded or later at some point. Once true, no admin override
-   * is allowed (`overrideBlockReason` in src/lib/stages.ts). Optional only because stored records don't carry it.
-   */
-  ever_onboarded?: boolean
   created_at: ISODateString
   updated_at: ISODateString
 }
@@ -422,8 +417,20 @@ export interface ActivityWithInfluencer extends Activity {
 /**
  * `instagram_followers` = the Instagram account's followers (the primary one if it's on Instagram, else the largest).
  * `followers` = the largest audience among the accounts on the `platform[]` filter (any account when none is set).
+ * `per_reel` / `per_post` / `per_story` = the rate card's rates (creators without one sort last).
  */
-export type InfluencerSortKey = 'name' | 'total_reach' | 'instagram_followers' | 'followers' | 'city' | 'stage' | 'created_at' | 'updated_at'
+export type InfluencerSortKey =
+  | 'name'
+  | 'total_reach'
+  | 'instagram_followers'
+  | 'followers'
+  | 'per_reel'
+  | 'per_post'
+  | 'per_story'
+  | 'city'
+  | 'stage'
+  | 'created_at'
+  | 'updated_at'
 
 /** `total_reach` ascending, `-total_reach` descending. */
 export type InfluencerSort = InfluencerSortKey | `-${InfluencerSortKey}`
@@ -447,6 +454,10 @@ export interface InfluencerFilters {
    */
   followers_min?: number
   followers_max?: number
+  /** Rate card: "Per reel up to ₹X" etc. Creators without that rate on file never match. */
+  per_reel_max?: number
+  per_post_max?: number
+  per_story_max?: number
   /** Has / lacks a current agreement. Influencers in the pool (no documents shown) match neither. */
   agreement?: 'signed' | 'missing'
   /** Has / lacks an insights summary. */
@@ -567,7 +578,7 @@ export interface CheckHandleResponse {
 
 export interface StageChangeRequest {
   to: Stage
-  /** Required when the move is an admin override (outside the standard transitions). */
+  /** Optional note recorded with the move (asked for On Hold and Rejected). */
   reason?: string
 }
 
@@ -635,8 +646,6 @@ export interface PipelineCard {
   assigned_to: string | null
   stage: Stage
   days_in_stage: number
-  /** Has been Onboarded or later at some point (no admin override then). */
-  ever_onboarded: boolean
   /** The next open follow-up, if any. In Data gathered, cards with one come last (soonest follow-up first). */
   follow_up_date: ISODateString | null
 }
@@ -702,6 +711,35 @@ export interface TeamPerformanceRow {
   onboarded_this_month: number
   /** Welcome Kits sent this month to creators they own. */
   kits_sent_this_month: number
+}
+
+/** One member's row on the Team activity page. Counts over the period use IST calendar days, both ends included. */
+export interface TeamActivityRow {
+  user_id: string
+  name: string
+  role: Role
+  /** Creators they own now, and the same by stage (every stage, zeros included). */
+  owned: number
+  owned_by_stage: { stage: Stage; count: number }[]
+  /** Calls they logged in the period (follow-ups set without a call do not count), and by outcome (every outcome). */
+  calls: number
+  call_outcomes: { outcome: CallOutcome; count: number }[]
+  /** Open follow-ups due today and overdue now, on creators they own (or calls they made on unowned ones). */
+  follow_ups_today: number
+  follow_ups_overdue: number
+  /** Stage moves they made in the period (automatic ones from their calls and Welcome Kits included). */
+  stage_moves: number
+  /** Moves onto Onboarded they made in the period (a returned Welcome Kit going back does not count). */
+  onboardings: number
+  /** Welcome Kits sent in the period to creators they own. */
+  kits_sent: number
+}
+
+/** `GET /team-activity?from=&to=` (both yyyy-MM-dd, default today): every active executive and manager. */
+export interface TeamActivityResponse {
+  from: string
+  to: string
+  members: TeamActivityRow[]
 }
 
 export interface RecentlyOnboarded {
