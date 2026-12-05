@@ -77,6 +77,10 @@ try {
       }
       if (seq[t]) await tx.unsafe(`SELECT setval(pg_get_serial_sequence('${t}', 'seq'), GREATEST((SELECT max(seq) FROM ${t}), 1))`)
     }
+    // Passwords and sessions stay with the target; those of members the copy doesn't have go (checked at commit).
+    for (const t of ['sessions', 'credentials']) {
+      await tx.unsafe(`DELETE FROM ${t} WHERE user_id NOT IN (SELECT id FROM team_members)`)
+    }
   })
   console.log(`Copied ${label}:`, Object.fromEntries(TABLES.map((t) => [t, rows[t].length])))
 } finally {

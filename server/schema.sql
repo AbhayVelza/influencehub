@@ -64,12 +64,14 @@ CREATE TABLE IF NOT EXISTS influencers (
   has_agreement         boolean NOT NULL DEFAULT false,
   insights_count        integer NOT NULL DEFAULT 0,
   ever_onboarded        boolean NOT NULL DEFAULT false,
+  -- rate card (entered by users and read back; amounts in whole rupees)
   rate_per_reel         bigint CHECK (rate_per_reel >= 0),
   rate_per_post         bigint CHECK (rate_per_post >= 0),
   rate_per_story        bigint CHECK (rate_per_story >= 0),
   rate_complimentary    text,
   rate_updated_at       timestamptz,
   rate_updated_by       text,
+  -- kept (derived)
   claimed_at            timestamptz,
   stage_before_hold     text,
   stage_changed_at      timestamptz NOT NULL,
@@ -326,6 +328,38 @@ CREATE TABLE IF NOT EXISTS csv_uploads (
 CREATE TABLE IF NOT EXISTS credentials (user_id text PRIMARY KEY, password_hash text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, user_id text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS sessions_expires_ix ON sessions (expires_at);
+
+-- Integrity rules added 05/12/2026, by name so they run once. Each is added NOT VALID (new and changed rows are
+-- checked at once), then existing rows are validated; rows that break it are only reported, so start-up never fails.
+-- Sign-in rows are checked at commit, so scripts/db-copy.mjs can replace team_members in one transaction.
+DO $$
+DECLARE c record;
+BEGIN
+  FOR c IN SELECT * FROM (VALUES
+    ('influencers', 'influencers_rate_updated_by_fkey',
+     'FOREIGN KEY (rate_updated_by) REFERENCES team_members (id) ON DELETE RESTRICT'),
+    ('influencers', 'influencers_stage_before_hold_check',
+     'CHECK (stage_before_hold IN (''data_gathered'', ''contacted'', ''onboarded'', ''package_sent'', ''delivered'', ''rejected''))'),
+    ('documents', 'documents_platform_check',
+     'CHECK (platform IN (''instagram'', ''youtube'', ''tiktok'', ''facebook'', ''threads'', ''pinterest'', ''linkedin'', ''snapchat''))'),
+    ('credentials', 'credentials_user_id_fkey',
+     'FOREIGN KEY (user_id) REFERENCES team_members (id) DEFERRABLE INITIALLY DEFERRED'),
+    ('sessions', 'sessions_user_id_fkey',
+     'FOREIGN KEY (user_id) REFERENCES team_members (id) DEFERRABLE INITIALLY DEFERRED')
+  ) AS t (tbl, name, def) LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = c.name AND connamespace = current_schema()::regnamespace) THEN
+      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s NOT VALID', c.tbl, c.name, c.def);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = c.name AND connamespace = current_schema()::regnamespace AND NOT convalidated) THEN
+      BEGIN
+        EXECUTE format('ALTER TABLE %I VALIDATE CONSTRAINT %I', c.tbl, c.name);
+      EXCEPTION WHEN others THEN
+        RAISE WARNING 'InfluenceHub: existing rows break %: %', c.name, SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+END $$;
 
 -- Row level security on every table, with no policies: Supabase's public REST API (the `anon` / `authenticated`
 -- roles) can read or change nothing. The API server connects as the tables' owner, which RLS doesn't apply to.
